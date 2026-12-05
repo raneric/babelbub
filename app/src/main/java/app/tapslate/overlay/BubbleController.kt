@@ -24,11 +24,15 @@ class BubbleController(
 ) {
     private var view: ImageView? = null
     private var params: WindowManager.LayoutParams? = null
+    private var screenWidth = 0
+    private var screenHeight = 0
 
     /** Adds the bubble at the right edge, a third of the way down the screen. */
     @SuppressLint("ClickableViewAccessibility")
     fun show(screenWidth: Int, screenHeight: Int) {
         if (view != null) return
+        this.screenWidth = screenWidth
+        this.screenHeight = screenHeight
         val density = context.resources.displayMetrics.density
         val size = (56 * density).toInt()
         val pad = (14 * density).toInt()
@@ -82,6 +86,26 @@ class BubbleController(
         windowManager.addView(bubble, layout)
         view = bubble
         params = layout
+    }
+
+    /**
+     * Keeps the bubble on screen after a rotation: it stays on the same side (left or right)
+     * and at the same relative height.
+     */
+    fun onScreenResized(newWidth: Int, newHeight: Int) {
+        val bubble = view ?: return
+        val layout = params ?: return
+        if (newWidth == screenWidth && newHeight == screenHeight) return
+        val size = bubble.width.takeIf { it > 0 } ?: layout.width
+        val pad = (14 * context.resources.displayMetrics.density).toInt()
+        val wasOnRight = screenWidth > 0 && layout.x + size / 2 > screenWidth / 2
+        val relativeY = if (screenHeight > 0) layout.y.toFloat() / screenHeight else 1f / 3
+
+        layout.x = if (wasOnRight) newWidth - size - pad else layout.x.coerceIn(0, maxOf(0, newWidth - size))
+        layout.y = (relativeY * newHeight).toInt().coerceIn(0, maxOf(0, newHeight - size))
+        screenWidth = newWidth
+        screenHeight = newHeight
+        runCatching { windowManager.updateViewLayout(bubble, layout) }
     }
 
     /** Hidden so it isn't in the screenshot. */

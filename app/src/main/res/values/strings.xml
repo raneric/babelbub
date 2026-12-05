@@ -54,4 +54,5 @@
     <string name="error_no_frame">Screen not captured yet, try again</string>
     <string name="error_no_text">No text found on screen</string>
     <string name="error_no_key">Add your API key in Tapslate first</string>
+    <string name="error_rotated">Screen rotated, tap the bubble again</string>
 </resources>
