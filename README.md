@@ -14,9 +14,11 @@
 ```
 tap bubble ──► hide bubble, grab one frame (MediaProjection)
            ──► on-device OCR (ML Kit, bundled model, no network)
-           ──► text blocks as JSON ──► your AI provider
+           ──► lines grouped into paragraphs ──► paragraphs as JSON ──► your AI provider
            ──► translations drawn over the original text (overlay)
 ```
+
+OCR lines are grouped into paragraphs before translating, so the provider sees whole sentences and each translation gets the whole paragraph's space. A translation that still doesn't fit grows into free space next to it (without covering other text) before its text shrinks, and text never goes below 12 sp.
 
 When you rotate the phone, the capture follows the new screen size, the bubble stays on its side, and any translations still on screen are closed since the text has moved.
 
@@ -27,12 +29,12 @@ The screenshot itself never leaves the phone. Only the recognised text is sent t
 With the *Offline (on-device)* provider, the last step is replaced by ML Kit Translation running on the phone:
 
 ```
-text blocks ──► ML Kit language ID (auto-detect, optional) ──► ML Kit Translate (on-device)
+paragraphs ──► ML Kit language ID (auto-detect, optional) ──► ML Kit Translate (on-device)
 ```
 
 - Language packs are managed in the settings screen (download, delete, Wi-Fi only). A tap on the bubble never downloads anything; if a pack is missing, it tells you which one to get.
-- Auto-detect identifies each long text block separately and falls back to the screen's dominant language for short ones, so a page mixing two languages works if both packs are installed.
-- Blocks already in the target language, or in a language whose pack is missing, are left as they are.
+- Auto-detect identifies each long paragraph separately and falls back to the screen's dominant language for short ones, so a page mixing two languages works if both packs are installed.
+- Paragraphs already in the target language, or in a language whose pack is missing, are left as they are.
 
 Why not AccessibilityService? Google Play restricts it to real accessibility tools, so Tapslate uses screen capture + OCR instead.
 
@@ -48,6 +50,7 @@ app/src/main/java/app/tapslate/
 │   ├── cloud/                 # LlmProvider base; Gemini, OpenAI-compatible, Anthropic
 │   └── offline/               # on-device ML Kit translation, language packs
 ├── translate/                 # Translator, prompt, TranslateScreenUseCase (OCR → translate)
+├── layout/                    # ParagraphMerger (lines → paragraphs), LabelLayout (where labels go)
 ├── ocr/                       # TextRecognizer (ML Kit), ScreenScript
 ├── overlay/                   # foreground service, BubbleController, ResultOverlay
 ├── capture/ScreenCapturer.kt  # MediaProjection → ImageReader, keeps newest frame, follows rotation

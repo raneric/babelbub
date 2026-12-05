@@ -1,9 +1,13 @@
 package app.tapslate.translate
 
-import android.graphics.Rect
+import app.tapslate.layout.Box
 
-/** One block of text found on screen, with where it was. */
-data class TextSegment(val id: Int, val text: String, val bounds: Rect)
+/**
+ * One paragraph of text found on screen, with where it was.
+ *
+ * @param lineHeight average height of its lines in pixels, a stand-in for the source text size
+ */
+data class TextSegment(val id: Int, val text: String, val bounds: Box, val lineHeight: Int = bounds.height)
 
 /**
  * Translates on-screen text. Created by a [app.tapslate.provider.TranslationProvider],
