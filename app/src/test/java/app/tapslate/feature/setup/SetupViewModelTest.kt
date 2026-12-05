@@ -11,6 +11,7 @@ import app.tapslate.provider.cloud.anthropic.AnthropicProvider
 import app.tapslate.provider.cloud.gemini.GeminiProvider
 import app.tapslate.provider.cloud.openai.OpenAiCompatibleProvider
 import app.tapslate.provider.offline.OfflineError
+import app.tapslate.provider.offline.OfflineEngines
 import app.tapslate.provider.offline.OfflineProvider
 import app.tapslate.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,12 @@ class SetupViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val packs = FakeLanguagePackRepository()
     private val registry = ProviderRegistry(
-        listOf(GeminiProvider(), OpenAiCompatibleProvider(), AnthropicProvider(), OfflineProvider(packs)),
+        listOf(
+            GeminiProvider(),
+            OpenAiCompatibleProvider(),
+            AnthropicProvider(),
+            OfflineProvider(packs, OfflineEngines()),
+        ),
     )
 
     @Before

@@ -1,15 +1,8 @@
 package app.tapslate.provider.offline
 
-import com.google.mlkit.nl.languageid.LanguageIdentification
-import com.google.mlkit.nl.languageid.LanguageIdentificationOptions
-import com.google.mlkit.nl.languageid.LanguageIdentifier
-import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.Translation
-import com.google.mlkit.nl.translate.TranslatorOptions
 import app.tapslate.core.await
 import app.tapslate.translate.TextSegment
 import app.tapslate.translate.Translator
-import com.google.mlkit.nl.translate.Translator as MlKitTranslator
 
 /**
  * Translates fully on the phone with ML Kit. Never downloads anything by itself:
@@ -19,11 +12,13 @@ import com.google.mlkit.nl.translate.Translator as MlKitTranslator
  * @param sourceLanguage ML Kit language code, or [OfflineProvider.AUTO_DETECT]
  * @param targetLanguage ML Kit language code
  * @param packs where to check which language packs are on the phone
+ * @param engines the ML Kit clients, kept between taps
  */
 class OfflineTranslator(
     private val sourceLanguage: String,
     private val targetLanguage: String,
     private val packs: LanguagePackRepository,
+    private val engines: OfflineEngines,
 ) : Translator {
 
     override suspend fun translate(segments: List<TextSegment>): Map<Int, String> {
@@ -34,8 +29,8 @@ class OfflineTranslator(
         } else {
             val detected = segments
                 .filter { it.text.length >= OfflinePlanner.MIN_CHARS_TO_DETECT }
-                .associate { it.id to OfflineEngines.identify(it.text) }
-            val dominant = OfflineEngines.identify(segments.joinToString("\n") { it.text })
+                .associate { it.id to engines.identify(it.text) }
+            val dominant = engines.identify(segments.joinToString("\n") { it.text })
             OfflinePlanner.plan(texts, this.targetLanguage, null, detected, dominant)
         }
 
@@ -57,7 +52,7 @@ class OfflineTranslator(
 
         val result = mutableMapOf<Int, String>()
         for ((source, ids) in translatable) {
-            val client = OfflineEngines.translator(source, this.targetLanguage)
+            val client = engines.translator(source, this.targetLanguage)
             for (id in ids) {
                 result[id] = client.translate(texts.getValue(id)).await()
             }
@@ -69,44 +64,3 @@ class OfflineTranslator(
 }
 
 class OfflineTranslationException(message: String) : Exception(message)
-
-/**
- * Keeps ML Kit clients alive between taps so the model isn't reloaded each time.
- * [closeAll] when the bubble stops.
- */
-object OfflineEngines {
-    private val translators = mutableMapOf<Pair<String, String>, MlKitTranslator>()
-    private var identifier: LanguageIdentifier? = null
-
-    @Synchronized
-    fun translator(source: String, target: String): MlKitTranslator =
-        translators.getOrPut(source to target) {
-            Translation.getClient(
-                TranslatorOptions.Builder()
-                    .setSourceLanguage(source)
-                    .setTargetLanguage(target)
-                    .build(),
-            )
-        }
-
-    @Synchronized
-    private fun identifier(): LanguageIdentifier =
-        identifier ?: LanguageIdentification.getClient(
-            LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.5f).build(),
-        ).also { identifier = it }
-
-    /** Returns an ML Kit translate language code, or null if unsure or unsupported. */
-    suspend fun identify(text: String): String? {
-        val tag = identifier().identifyLanguage(text).await()
-        if (tag == "und") return null
-        return TranslateLanguage.fromLanguageTag(tag)
-    }
-
-    @Synchronized
-    fun closeAll() {
-        translators.values.forEach { it.close() }
-        translators.clear()
-        identifier?.close()
-        identifier = null
-    }
-}

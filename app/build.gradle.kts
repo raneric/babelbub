@@ -36,6 +36,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        // Lets plain JVM tests create simple Android value types (e.g. Rect in TextSegment).
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 kotlin {

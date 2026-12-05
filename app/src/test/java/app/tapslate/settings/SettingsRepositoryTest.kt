@@ -12,6 +12,7 @@ import app.tapslate.ocr.ScreenScript
 import app.tapslate.provider.ProviderConfig
 import app.tapslate.provider.cloud.gemini.GeminiProvider
 import app.tapslate.provider.cloud.openai.OpenAiCompatibleProvider
+import app.tapslate.provider.offline.OfflineEngines
 import app.tapslate.provider.offline.OfflineProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -58,7 +59,7 @@ class SettingsRepositoryTest {
     fun roundTrip() = runTest(UnconfinedTestDispatcher()) {
         val repo = SettingsRepository(dataStore(), ReversingCipher)
         val openAi = OpenAiCompatibleProvider()
-        val offline = OfflineProvider(FakeLanguagePackRepository())
+        val offline = OfflineProvider(FakeLanguagePackRepository(), OfflineEngines())
 
         repo.saveAppSettings(AppSettings("OPENAI_COMPATIBLE", ScreenScript.KOREAN))
         repo.saveProviderConfig(openAi.id, openAi.defaultConfig.with("model", "  llama3 "))
@@ -123,7 +124,7 @@ class SettingsRepositoryTest {
         )
         val repo = SettingsRepository(store, ReversingCipher)
         val openAi = OpenAiCompatibleProvider()
-        val offline = OfflineProvider(FakeLanguagePackRepository())
+        val offline = OfflineProvider(FakeLanguagePackRepository(), OfflineEngines())
 
         assertEquals(AppSettings("OPENAI_COMPATIBLE", ScreenScript.CHINESE), repo.appSettings.first())
         val openAiConfig = repo.providerConfig(openAi).first()

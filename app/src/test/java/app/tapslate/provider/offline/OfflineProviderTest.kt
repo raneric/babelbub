@@ -11,7 +11,7 @@ import org.junit.Test
 class OfflineProviderTest {
 
     private val packs = FakeLanguagePackRepository(setOf("en", "fr"))
-    private val provider = OfflineProvider(packs)
+    private val provider = OfflineProvider(packs, OfflineEngines())
     private fun config(source: String, target: String) =
         provider.defaultConfig.with(OfflineProvider.SOURCE, source).with(OfflineProvider.TARGET, target)
 

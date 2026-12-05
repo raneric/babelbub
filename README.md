@@ -38,15 +38,22 @@ Why not AccessibilityService? Google Play restricts it to real accessibility too
 
 ```
 app/src/main/java/app/tapslate/
+├── TapslateApp.kt             # Application; creates the AppContainer
 ├── MainActivity.kt            # permissions + start/stop
-├── ui/                        # Compose settings screen, theme
-├── overlay/OverlayService.kt  # foreground service, bubble, capture → OCR → translate
-├── overlay/ResultOverlay.kt   # draws translations over the screen
+├── core/                      # AppContainer (manual DI), Task.await(), JSON HTTP
+├── feature/setup/             # SetupViewModel + Compose setup screen (cards)
+├── provider/                  # TranslationProvider interface + ProviderRegistry
+│   ├── cloud/                 # LlmProvider base; Gemini, OpenAI-compatible, Anthropic
+│   └── offline/               # on-device ML Kit translation, language packs
+├── translate/                 # Translator, prompt, TranslateScreenUseCase (OCR → translate)
+├── ocr/                       # TextRecognizer (ML Kit), ScreenScript
+├── overlay/                   # foreground service, BubbleController, ResultOverlay
 ├── capture/ScreenCapturer.kt  # MediaProjection → ImageReader, keeps newest frame
-├── ocr/TextExtractor.kt       # ML Kit text recognition
-├── translate/                 # Translator interface, prompt, Gemini/OpenAI/Anthropic, offline ML Kit
-└── settings/                  # DataStore settings, Keystore-encrypted API keys
+└── settings/                  # DataStore settings per provider, migration, Keystore-encrypted API keys
 ```
+
+To add a translation provider, write one `TranslationProvider` class and add it to
+`ProviderRegistry` in `core/AppContainer.kt`.
 
 ## Build
 

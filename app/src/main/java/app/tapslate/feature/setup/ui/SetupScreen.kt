@@ -33,6 +33,7 @@ import app.tapslate.provider.cloud.openai.OpenAiCompatibleProvider
 import app.tapslate.provider.offline.LanguagePackRepository
 import app.tapslate.provider.offline.LanguagePackState
 import app.tapslate.provider.offline.LanguagePackUi
+import app.tapslate.provider.offline.OfflineEngines
 import app.tapslate.provider.offline.OfflineProvider
 import app.tapslate.ui.theme.TapslateTheme
 
@@ -126,8 +127,12 @@ private object PreviewPacks : LanguagePackRepository {
     override suspend fun delete(code: String) = Unit
 }
 
-private val previewProviders: List<TranslationProvider> =
-    listOf(GeminiProvider(), OpenAiCompatibleProvider(), AnthropicProvider(), OfflineProvider(PreviewPacks))
+private val previewProviders: List<TranslationProvider> = listOf(
+    GeminiProvider(),
+    OpenAiCompatibleProvider(),
+    AnthropicProvider(),
+    OfflineProvider(PreviewPacks, OfflineEngines()),
+)
 
 @Composable
 private fun PreviewScreen(state: SetupUiState) {

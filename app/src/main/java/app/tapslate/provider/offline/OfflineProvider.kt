@@ -17,7 +17,10 @@ import kotlinx.coroutines.CancellationException
  * Config keys: [SOURCE] (ML Kit code or [AUTO_DETECT]), [TARGET] (ML Kit code),
  * [WIFI_ONLY] ("true"/"false": only download packs over Wi-Fi).
  */
-class OfflineProvider(private val packs: LanguagePackRepository) : TranslationProvider {
+class OfflineProvider(
+    private val packs: LanguagePackRepository,
+    private val engines: OfflineEngines,
+) : TranslationProvider {
     override val id = "OFFLINE"
     override val label = "Offline (on-device)"
     override val needsApiKey = false
@@ -45,7 +48,7 @@ class OfflineProvider(private val packs: LanguagePackRepository) : TranslationPr
     }
 
     override fun createTranslator(config: ProviderConfig, apiKey: String?): Translator =
-        OfflineTranslator(config[SOURCE], config[TARGET], packs)
+        OfflineTranslator(config[SOURCE], config[TARGET], packs, engines)
 
     /** A known source language tells us which OCR model to use. */
     override fun screenScriptAfterChange(old: ProviderConfig, new: ProviderConfig): ScreenScript? {

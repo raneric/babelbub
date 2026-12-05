@@ -5,7 +5,7 @@ import app.tapslate.core.await
 import app.tapslate.translate.TextSegment
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.TextRecognizer as MlKitRecognizer
 
 /**
  * On-device OCR with ML Kit's bundled models. The screenshot never leaves the phone;
@@ -14,18 +14,18 @@ import com.google.mlkit.vision.text.TextRecognizer
  * The Latin model can't read CJK or Devanagari (it turns them into junk letters), so the
  * model follows [ScreenScript]. The non-Latin models also read Latin text.
  */
-object TextExtractor {
-    private var current: Pair<ScreenScript, TextRecognizer>? = null
+class MlKitTextRecognizer : TextRecognizer<Bitmap> {
+    private var current: Pair<ScreenScript, MlKitRecognizer>? = null
 
     /** Keeps only one recognizer loaded; switching script frees the previous model. */
     @Synchronized
-    private fun recognizer(script: ScreenScript): TextRecognizer {
+    private fun recognizer(script: ScreenScript): MlKitRecognizer {
         current?.let { (s, r) -> if (s == script) return r else r.close() }
         return TextRecognition.getClient(script.options()).also { current = script to it }
     }
 
-    suspend fun extract(bitmap: Bitmap, script: ScreenScript): List<TextSegment> {
-        val result = recognizer(script).process(InputImage.fromBitmap(bitmap, 0)).await()
+    override suspend fun recognize(image: Bitmap, script: ScreenScript): List<TextSegment> {
+        val result = recognizer(script).process(InputImage.fromBitmap(image, 0)).await()
         return result.textBlocks
             .filter { it.boundingBox != null && it.text.isNotBlank() }
             .mapIndexed { index, block ->
@@ -39,7 +39,7 @@ object TextExtractor {
     }
 
     @Synchronized
-    fun close() {
+    override fun close() {
         current?.second?.close()
         current = null
     }
