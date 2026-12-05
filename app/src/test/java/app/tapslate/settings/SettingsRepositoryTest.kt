@@ -4,6 +4,7 @@ import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.tapslate.fakes.FakeLanguagePackRepository
@@ -42,7 +43,7 @@ class SettingsRepositoryTest {
 
     private fun TestScope.dataStore(file: File = File(tmp.root, "settings.preferences_pb")) =
         PreferenceDataStoreFactory.create(
-            migrations = listOf(FlatSettingsMigration),
+            migrations = listOf(FlatSettingsMigration, RetiredDefaultsMigration),
             scope = backgroundScope,
             produceFile = { file },
         )
@@ -62,8 +63,8 @@ class SettingsRepositoryTest {
         val offline = OfflineProvider(FakeLanguagePackRepository(), OfflineEngines())
 
         repo.saveAppSettings(AppSettings("OPENAI_COMPATIBLE", ScreenScript.KOREAN))
-        repo.saveProviderConfig(openAi.id, openAi.defaultConfig.with("model", "  llama3 "))
-        repo.saveProviderConfig(offline.id, offline.defaultConfig.with(OfflineProvider.WIFI_ONLY, "false"))
+        repo.saveProviderConfig(openAi, openAi.defaultConfig.with("model", "  llama3 "))
+        repo.saveProviderConfig(offline, offline.defaultConfig.with(OfflineProvider.WIFI_ONLY, "false"))
         repo.saveApiKey(openAi.id, " sk-1 ")
 
         assertEquals(AppSettings("OPENAI_COMPATIBLE", ScreenScript.KOREAN), repo.appSettings.first())
@@ -83,8 +84,8 @@ class SettingsRepositoryTest {
         val gemini = GeminiProvider()
         val openAi = OpenAiCompatibleProvider()
 
-        repo.saveProviderConfig(gemini.id, ProviderConfig(mapOf("model" to "gemini-2.5-pro")))
-        repo.saveProviderConfig(openAi.id, ProviderConfig(mapOf("model" to "gpt-5")))
+        repo.saveProviderConfig(gemini, ProviderConfig(mapOf("model" to "gemini-2.5-pro")))
+        repo.saveProviderConfig(openAi, ProviderConfig(mapOf("model" to "gpt-5")))
 
         assertEquals("gemini-2.5-pro", repo.providerConfig(gemini).first()["model"])
         assertEquals("gpt-5", repo.providerConfig(openAi).first()["model"])
@@ -93,10 +94,58 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun defaultsAreNotStoredSoANewDefaultReachesTheUser() = runTest(UnconfinedTestDispatcher()) {
+        val file = File(tmp.root, "defaults.preferences_pb")
+        val store = dataStore(file)
+        val repo = SettingsRepository(store, ReversingCipher)
+        val gemini = GeminiProvider()
+
+        repo.saveProviderConfig(gemini, gemini.defaultConfig.with("targetLanguage", "German"))
+        val stored = store.data.first().asMap().keys.map { it.name }.filter { it.startsWith("provider.") }
+        assertEquals(listOf("provider.GEMINI.targetLanguage"), stored)
+
+        // Going back to the default removes the stored value.
+        repo.saveProviderConfig(gemini, ProviderConfig(mapOf("model" to "gemini-2.5-pro")))
+        repo.saveProviderConfig(gemini, gemini.defaultConfig)
+        assertEquals(gemini.defaultConfig, repo.providerConfig(gemini).first())
+    }
+
+    @Test
+    fun upgradeReplacesRetiredDefaultModels() = runTest(UnconfinedTestDispatcher()) {
+        // Plays a version 2 install that saved the old defaults.
+        val previousBuild = object : DataMigration<Preferences> {
+            override suspend fun shouldMigrate(currentData: Preferences) = currentData.asMap().isEmpty()
+            override suspend fun migrate(currentData: Preferences): Preferences = mutablePreferencesOf(
+                intPreferencesKey("settings_version") to 2,
+                stringPreferencesKey("provider.GEMINI.model") to "gemini-2.5-flash",
+                stringPreferencesKey("provider.GEMINI.targetLanguage") to "French",
+                stringPreferencesKey("provider.OPENAI_COMPATIBLE.model") to "gpt-4o-mini",
+            )
+            override suspend fun cleanUp() = Unit
+        }
+        val store = PreferenceDataStoreFactory.create(
+            migrations = listOf(previousBuild, FlatSettingsMigration, RetiredDefaultsMigration),
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "retired.preferences_pb") },
+        )
+        val repo = SettingsRepository(store, ReversingCipher)
+        val gemini = GeminiProvider()
+        val openAi = OpenAiCompatibleProvider()
+
+        assertEquals(gemini.defaultConfig["model"], repo.providerConfig(gemini).first()["model"])
+        assertEquals("French", repo.providerConfig(gemini).first()["targetLanguage"])
+        assertEquals(openAi.defaultConfig["model"], repo.providerConfig(openAi).first()["model"])
+
+        // Runs once: choosing the old model again afterwards sticks.
+        repo.saveProviderConfig(gemini, ProviderConfig(mapOf("model" to "gemini-2.5-flash")))
+        assertEquals("gemini-2.5-flash", repo.providerConfig(gemini).first()["model"])
+    }
+
+    @Test
     fun aNewProviderNeedsNoStoreChanges() = runTest(UnconfinedTestDispatcher()) {
         val repo = SettingsRepository(dataStore(), ReversingCipher)
         val fake = FakeProvider()
-        repo.saveProviderConfig(fake.id, ProviderConfig(mapOf("model" to "fake-2", "extra" to "x")))
+        repo.saveProviderConfig(fake, ProviderConfig(mapOf("model" to "fake-2", "extra" to "x")))
         assertEquals(ProviderConfig(mapOf("model" to "fake-2", "extra" to "x")), repo.providerConfig(fake).first())
     }
 
@@ -118,7 +167,7 @@ class SettingsRepositoryTest {
             override suspend fun cleanUp() = Unit
         }
         val store = PreferenceDataStoreFactory.create(
-            migrations = listOf(previousBuild, FlatSettingsMigration),
+            migrations = listOf(previousBuild, FlatSettingsMigration, RetiredDefaultsMigration),
             scope = backgroundScope,
             produceFile = { File(tmp.root, "upgrade.preferences_pb") },
         )

@@ -12,10 +12,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** The app's settings file. Old flat settings are migrated the first time it's read. */
+/** The app's settings file. Older layouts are migrated, in order, the first time it's read. */
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "settings",
-    produceMigrations = { listOf(FlatSettingsMigration) },
+    produceMigrations = { listOf(FlatSettingsMigration, RetiredDefaultsMigration) },
 )
 
 /**
@@ -54,10 +54,12 @@ class SettingsRepository(
     }
 
     /** Values are trimmed; provider-specific clean-up is done by the provider's `normalize`. */
-    override suspend fun saveProviderConfig(providerId: String, config: ProviderConfig) {
+    override suspend fun saveProviderConfig(provider: TranslationProvider, config: ProviderConfig) {
         store.edit { prefs ->
-            config.values.forEach { (key, value) ->
-                prefs[SettingsKeys.providerValue(providerId, key)] = value.trim()
+            config.values.forEach { (key, raw) ->
+                val prefKey = SettingsKeys.providerValue(provider.id, key)
+                val value = raw.trim()
+                if (value == provider.defaultConfig.values[key]) prefs.remove(prefKey) else prefs[prefKey] = value
             }
         }
     }

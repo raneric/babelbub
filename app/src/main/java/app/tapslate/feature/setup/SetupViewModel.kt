@@ -190,7 +190,7 @@ class SetupViewModel(
         val s = ui.value
         val provider = provider
         settings.saveAppSettings(AppSettings(providerId = provider.id, screenScript = s.screenScript))
-        settings.saveProviderConfig(provider.id, provider.normalize(s.providerConfig))
+        settings.saveProviderConfig(provider, provider.normalize(s.providerConfig))
         if (provider.needsApiKey && s.apiKeyInput.isNotBlank()) {
             settings.saveApiKey(provider.id, s.apiKeyInput)
             ui.update { it.copy(apiKeyInput = "", hasSavedKey = true) }

@@ -36,16 +36,25 @@ class LlmProviderTest {
     fun geminiRequestIsUnchanged() {
         val config = gemini.defaultConfig
         assertEquals(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
             gemini.url(config),
         )
         assertEquals(mapOf("x-goog-api-key" to "k"), gemini.headers("k"))
         assertEquals(
             """{"systemInstruction":{"parts":[{"text":"S"}]},""" +
                 """"contents":[{"role":"user","parts":[{"text":"U"}]}],""" +
-                """"generationConfig":{"temperature":0.2,"responseMimeType":"application/json"}}""",
+                """"generationConfig":{"responseMimeType":"application/json"}}""",
             gemini.body(config, "S", "U").toString(),
         )
+    }
+
+    @Test
+    fun geminiSendsTemperatureOnlyToModelsBefore3() {
+        fun generationConfig(model: String) =
+            gemini.body(gemini.defaultConfig.with(LlmProvider.MODEL, model), "S", "U")["generationConfig"].toString()
+        assertEquals("""{"temperature":0.2,"responseMimeType":"application/json"}""", generationConfig("gemini-2.5-flash"))
+        assertEquals("""{"temperature":0.2,"responseMimeType":"application/json"}""", generationConfig("gemini-1.5-pro"))
+        assertEquals("""{"responseMimeType":"application/json"}""", generationConfig("gemini-3.8-flash"))
     }
 
     // endregion
@@ -89,10 +98,20 @@ class LlmProviderTest {
         // Local servers like Ollama take no key: no header at all.
         assertTrue(openAi.headers("").isEmpty())
         assertEquals(
-            """{"model":"gpt-4o-mini","temperature":0.2,"messages":[""" +
+            """{"model":"llama3","temperature":0.2,"messages":[""" +
                 """{"role":"system","content":"S"},{"role":"user","content":"U"}]}""",
-            openAi.body(config, "S", "U").toString(),
+            openAi.body(config.with(LlmProvider.MODEL, "llama3"), "S", "U").toString(),
         )
+    }
+
+    @Test
+    fun openAiReasoningModelsGetReasoningOffInsteadOfTemperature() {
+        fun options(model: String) = openAi.body(openAi.defaultConfig.with(LlmProvider.MODEL, model), "S", "U")
+            .filterKeys { it == "temperature" || it == "reasoning_effort" }.toString()
+        assertEquals("""{reasoning_effort="none"}""", options("gpt-6-luna"))
+        assertEquals("""{reasoning_effort="none"}""", options("gpt-5.4-mini"))
+        assertEquals("""{temperature=0.2}""", options("gpt-4o-mini"))
+        assertEquals("""{temperature=0.2}""", options("mistral-small-latest"))
     }
 
     // endregion

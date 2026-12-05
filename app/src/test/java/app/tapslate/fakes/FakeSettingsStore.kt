@@ -30,8 +30,8 @@ class FakeSettingsStore(
         ProviderConfig(provider.defaultConfig.values + configs[provider.id].orEmpty())
     }
 
-    override suspend fun saveProviderConfig(providerId: String, config: ProviderConfig) {
-        configs[providerId] = configs[providerId].orEmpty() + config.values
+    override suspend fun saveProviderConfig(provider: TranslationProvider, config: ProviderConfig) {
+        configs[provider.id] = configs[provider.id].orEmpty() + config.values
         configChanges.value++
     }
 

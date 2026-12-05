@@ -27,7 +27,7 @@ internal object FlatSettingsMigration : DataMigration<Preferences> {
 
     override suspend fun shouldMigrate(currentData: Preferences): Boolean {
         val hasFlatKeys = MODEL in currentData || OFFLINE_SOURCE in currentData || SettingsKeys.PROVIDER in currentData
-        return hasFlatKeys && (currentData[SettingsKeys.VERSION] ?: 0) < SettingsKeys.CURRENT_VERSION
+        return hasFlatKeys && (currentData[SettingsKeys.VERSION] ?: 0) < SettingsKeys.PER_PROVIDER_VERSION
     }
 
     override suspend fun migrate(currentData: Preferences): Preferences {
@@ -52,7 +52,8 @@ internal object FlatSettingsMigration : DataMigration<Preferences> {
 
         listOf(MODEL, BASE_URL, TARGET_LANGUAGE, OFFLINE_SOURCE, OFFLINE_TARGET, OFFLINE_WIFI_ONLY)
             .forEach { prefs.remove(it) }
-        prefs[SettingsKeys.VERSION] = SettingsKeys.CURRENT_VERSION
+        // Later migrations take it from here.
+        prefs[SettingsKeys.VERSION] = SettingsKeys.PER_PROVIDER_VERSION
         return prefs.toPreferences()
     }
 

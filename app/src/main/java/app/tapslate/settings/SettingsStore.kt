@@ -14,7 +14,11 @@ interface SettingsStore {
 
     /** [provider]'s saved config; each unsaved key falls back to [TranslationProvider.defaultConfig]. */
     fun providerConfig(provider: TranslationProvider): Flow<ProviderConfig>
-    suspend fun saveProviderConfig(providerId: String, config: ProviderConfig)
+    /**
+     * Values equal to [provider]'s default aren't stored (a stored one is removed), so a
+     * later change of default reaches users who never changed that value.
+     */
+    suspend fun saveProviderConfig(provider: TranslationProvider, config: ProviderConfig)
 
     suspend fun hasApiKey(providerId: String): Boolean
     suspend fun apiKey(providerId: String): String?
