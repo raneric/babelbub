@@ -1,5 +1,6 @@
 package app.tapslate.feature.tile
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -57,6 +58,8 @@ class BubbleTileService : TileService() {
         if (isLocked) unlockAndRun(::openStarter) else openStarter()
     }
 
+    // The Intent overload is only used below Android 14, where the PendingIntent one doesn't exist.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openStarter() {
         val intent = StartBubbleActivity.intent(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
