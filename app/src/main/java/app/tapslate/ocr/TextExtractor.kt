@@ -1,6 +1,7 @@
 package app.tapslate.ocr
 
 import android.graphics.Bitmap
+import app.tapslate.core.await
 import app.tapslate.settings.ScreenScript
 import app.tapslate.translate.TextSegment
 import com.google.mlkit.vision.common.InputImage
@@ -11,9 +12,6 @@ import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
  * On-device OCR with ML Kit's bundled models. The screenshot never leaves the phone;
@@ -40,11 +38,7 @@ object TextExtractor {
     }
 
     suspend fun extract(bitmap: Bitmap, script: ScreenScript): List<TextSegment> {
-        val result = suspendCancellableCoroutine { cont ->
-            recognizer(script).process(InputImage.fromBitmap(bitmap, 0))
-                .addOnSuccessListener { cont.resume(it) }
-                .addOnFailureListener { cont.resumeWithException(it) }
-        }
+        val result = recognizer(script).process(InputImage.fromBitmap(bitmap, 0)).await()
         return result.textBlocks
             .filter { it.boundingBox != null && it.text.isNotBlank() }
             .mapIndexed { index, block ->

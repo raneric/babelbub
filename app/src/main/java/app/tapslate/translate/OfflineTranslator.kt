@@ -6,6 +6,8 @@ import com.google.mlkit.nl.languageid.LanguageIdentifier
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
+import app.tapslate.core.await
+import app.tapslate.provider.offline.LanguagePackRepository
 import app.tapslate.settings.Settings
 import com.google.mlkit.nl.translate.Translator as MlKitTranslator
 
@@ -16,10 +18,12 @@ import com.google.mlkit.nl.translate.Translator as MlKitTranslator
  *
  * @param sourceLanguage ML Kit language code, or [Settings.AUTO_DETECT]
  * @param targetLanguage ML Kit language code
+ * @param packs where to check which language packs are on the phone
  */
 class OfflineTranslator(
     private val sourceLanguage: String,
     private val targetLanguage: String,
+    private val packs: LanguagePackRepository,
 ) : Translator {
 
     /** Ignores [targetLanguage] from the caller: offline mode uses its own language code. */
@@ -44,7 +48,7 @@ class OfflineTranslator(
             throw OfflineTranslationException("This screen is already in $name.")
         }
 
-        val available = OfflineModels.downloaded()
+        val available = packs.downloaded()
         val missing = (plan.groups.keys + this.targetLanguage).filterNot { it in available }
         val translatable = plan.groups.filterKeys { it in available && this.targetLanguage in available }
         if (translatable.isEmpty()) {

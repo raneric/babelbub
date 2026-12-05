@@ -1,6 +1,7 @@
 package app.tapslate.translate
 
 import android.graphics.Rect
+import app.tapslate.provider.offline.MlKitLanguagePackRepository
 import app.tapslate.settings.Provider
 import app.tapslate.settings.Settings
 import kotlinx.serialization.Serializable
@@ -21,7 +22,11 @@ object TranslatorFactory {
         Provider.GEMINI -> GeminiTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
         Provider.OPENAI_COMPATIBLE -> OpenAiCompatibleTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
         Provider.ANTHROPIC -> AnthropicTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
-        Provider.OFFLINE -> OfflineTranslator(settings.offlineSourceLanguage, settings.offlineTargetLanguage)
+        Provider.OFFLINE -> OfflineTranslator(
+            settings.offlineSourceLanguage,
+            settings.offlineTargetLanguage,
+            MlKitLanguagePackRepository.shared,
+        )
     }
 }
 

@@ -32,7 +32,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.tapslate.R
+import app.tapslate.feature.setup.StartBlocker
+import app.tapslate.feature.setup.startBlocker
 import app.tapslate.overlay.OverlayService
+import app.tapslate.provider.offline.LanguagePackRepository
+import app.tapslate.provider.offline.MlKitLanguagePackRepository
 import app.tapslate.settings.Provider
 import app.tapslate.settings.ScreenScript
 import app.tapslate.settings.Settings
@@ -46,6 +50,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainScreen(
     repository: SettingsRepository,
+    packs: LanguagePackRepository = MlKitLanguagePackRepository.shared,
     overlayGranted: Boolean,
     onGrantOverlay: () -> Unit,
     onStart: () -> Unit,
@@ -86,48 +91,40 @@ fun MainScreen(
         loaded = true
     }
     val packsCheckFailedText = stringResource(R.string.offline_packs_check_failed)
-    LaunchedEffect(provider, loaded) {
-        if (loaded) hasKey = repository.hasApiKey(provider)
-        if (loaded && provider.isOnDevice) {
-            try {
-                downloadedPacks = OfflineModels.downloaded()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Usually means Google Play services is missing; say so instead of silently disabling Start.
-                downloadedPacks = emptySet()
-                offlineError = packsCheckFailedText.format(e.message ?: e.javaClass.simpleName)
-            }
+
+    /** Re-reads the packs on the phone; on failure says why instead of silently disabling Start. */
+    suspend fun refreshPacks() {
+        try {
+            downloadedPacks = packs.downloaded()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Usually means Google Play services is missing.
+            downloadedPacks = emptySet()
+            offlineError = packsCheckFailedText.format(e.message ?: e.javaClass.simpleName)
         }
     }
 
-    val providerReady = if (provider.isOnDevice) {
-        // No API key needed, but the language packs must be on the phone.
-        offlineTarget in downloadedPacks &&
-            (offlineSource == Settings.AUTO_DETECT || offlineSource in downloadedPacks)
-    } else {
-        (hasKey || apiKeyInput.isNotBlank()) && model.isNotBlank() && targetLanguage.isNotBlank()
+    LaunchedEffect(provider, loaded) {
+        if (loaded) hasKey = repository.hasApiKey(provider)
+        if (loaded && provider.isOnDevice) refreshPacks()
     }
-    val canStart = overlayGranted && loaded && providerReady
 
-    // Why Start is disabled, so the user knows what to fix. Null when nothing is missing.
-    val missingPack = when {
-        !provider.isOnDevice -> null
-        offlineTarget !in downloadedPacks -> offlineTarget
-        offlineSource != Settings.AUTO_DETECT && offlineSource !in downloadedPacks -> offlineSource
-        else -> null
-    }
-    val startHint: String? = when {
-        !loaded -> null
-        !overlayGranted -> stringResource(R.string.start_hint_overlay)
-        missingPack != null ->
-            stringResource(R.string.start_hint_download_pack, OfflineModels.displayName(missingPack))
-        provider.isOnDevice -> null
-        !hasKey && apiKeyInput.isBlank() -> stringResource(R.string.start_hint_api_key)
-        model.isBlank() -> stringResource(R.string.start_hint_model)
-        targetLanguage.isBlank() -> stringResource(R.string.start_hint_target_language)
-        else -> null
-    }
+    // Why Start is disabled, so the user knows what to fix. Null when Start is allowed.
+    val blocker = startBlocker(
+        loaded = loaded,
+        overlayGranted = overlayGranted,
+        onDevice = provider.isOnDevice,
+        offlineSource = offlineSource,
+        offlineTarget = offlineTarget,
+        downloadedPacks = downloadedPacks,
+        hasKey = hasKey,
+        apiKeyInput = apiKeyInput,
+        model = model,
+        targetLanguage = targetLanguage,
+    )
+    val canStart = blocker == null
+    val startHint = blocker?.message()
     val savedText = stringResource(R.string.saved)
     val downloadFailedText = stringResource(R.string.offline_download_failed)
 
@@ -157,14 +154,14 @@ fun MainScreen(
         downloadingPacks = downloadingPacks + code
         scope.launch {
             try {
-                OfflineModels.download(code, offlineWifiOnly)
+                packs.download(code, offlineWifiOnly)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 offlineError = downloadFailedText.format(OfflineModels.displayName(code), e.message ?: "")
             } finally {
                 downloadingPacks = downloadingPacks - code
-                downloadedPacks = runCatching { OfflineModels.downloaded() }.getOrDefault(downloadedPacks)
+                refreshPacks()
             }
         }
     }
@@ -172,9 +169,14 @@ fun MainScreen(
     fun deletePack(code: String) {
         offlineError = null
         scope.launch {
-            runCatching { OfflineModels.delete(code) }
-                .onFailure { offlineError = it.message }
-            downloadedPacks = runCatching { OfflineModels.downloaded() }.getOrDefault(downloadedPacks)
+            try {
+                packs.delete(code)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                offlineError = e.message
+            }
+            refreshPacks()
         }
     }
 
@@ -330,4 +332,16 @@ fun MainScreen(
             Text(stringResource(R.string.privacy_note), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/** The hint shown under a disabled Start button. Null when no hint is needed. */
+@Composable
+private fun StartBlocker.message(): String? = when (this) {
+    StartBlocker.Loading -> null
+    StartBlocker.OverlayPermission -> stringResource(R.string.start_hint_overlay)
+    is StartBlocker.LanguagePack ->
+        stringResource(R.string.start_hint_download_pack, OfflineModels.displayName(code))
+    StartBlocker.ApiKey -> stringResource(R.string.start_hint_api_key)
+    StartBlocker.Model -> stringResource(R.string.start_hint_model)
+    StartBlocker.TargetLanguage -> stringResource(R.string.start_hint_target_language)
 }
