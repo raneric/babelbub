@@ -8,9 +8,13 @@ internal object SettingsKeys {
     /** Selected provider id. Same key and values as before step 4 (ids equal the old enum names). */
     val PROVIDER = stringPreferencesKey("provider")
     val SCREEN_SCRIPT = stringPreferencesKey("screen_script")
-    /** Layout of the stored settings; 2 = per-provider keys. */
+    /**
+     * Layout of the stored settings: 2 = per-provider keys, 3 = values equal to a provider's
+     * default are no longer stored (see [RetiredDefaultsMigration]).
+     */
     val VERSION = intPreferencesKey("settings_version")
-    const val CURRENT_VERSION = 2
+    const val PER_PROVIDER_VERSION = 2
+    const val CURRENT_VERSION = 3
 
     /** Encrypted with [KeyCipher]. Unchanged since the first version. */
     fun apiKey(providerId: String) = stringPreferencesKey("api_key_$providerId")

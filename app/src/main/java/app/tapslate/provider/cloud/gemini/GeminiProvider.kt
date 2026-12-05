@@ -19,7 +19,7 @@ class GeminiProvider : LlmProvider() {
     override val id = "GEMINI"
     override val label = "Google Gemini"
     override val defaultConfig = config(
-        model = "gemini-2.5-flash",
+        model = "gemini-3.5-flash-lite",
         baseUrl = "https://generativelanguage.googleapis.com/v1beta",
     )
 
@@ -42,7 +42,8 @@ class GeminiProvider : LlmProvider() {
             }
         }
         putJsonObject("generationConfig") {
-            put("temperature", 0.2)
+            // Gemini 3 deprecated temperature and asks to remove it; older models still use it.
+            if (TAKES_TEMPERATURE.containsMatchIn(config[MODEL])) put("temperature", 0.2)
             put("responseMimeType", "application/json")
         }
     }
@@ -62,3 +63,6 @@ class GeminiProvider : LlmProvider() {
         return text
     }
 }
+
+/** Gemini 1.x and 2.x. */
+private val TAKES_TEMPERATURE = Regex("""^gemini-[12][.-]""")
