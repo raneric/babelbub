@@ -3,7 +3,9 @@ package app.tapslate.overlay
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Handler
@@ -70,6 +72,15 @@ class OverlayService : LifecycleService() {
     private var capturer: ScreenCapturer? = null
     private var resultView: View? = null
     private var busy = false
+    private var screenSize = 0 to 0
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** Rotation, unfolding, resolution change: anything that changes the screen's size. */
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayChanged(displayId: Int) = onScreenMaybeResized()
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -107,19 +118,42 @@ class OverlayService : LifecycleService() {
         }
         mediaProjection.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() = stopSelf()
-        }, Handler(Looper.getMainLooper()))
+        }, mainHandler)
         projection = mediaProjection
 
         val (width, height) = windowManager.screenSize()
+        screenSize = width to height
         capturer = ScreenCapturer(mediaProjection, width, height, resources.displayMetrics.densityDpi)
             .also { it.start() }
 
         bubble.show(width, height)
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, mainHandler)
         _running.value = true
         return START_NOT_STICKY
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        onScreenMaybeResized()
+    }
+
+    /**
+     * Called on any display or configuration change. If the screen size changed, the capture
+     * follows the new size, the bubble stays on screen, and translations drawn for the old
+     * layout are closed because they no longer line up with the text.
+     */
+    private fun onScreenMaybeResized() {
+        val capturer = capturer ?: return
+        val size = windowManager.screenSize()
+        if (size == screenSize) return
+        screenSize = size
+        capturer.resize(size.first, size.second, resources.displayMetrics.densityDpi)
+        bubble.onScreenResized(size.first, size.second)
+        dismissResult()
+    }
+
     override fun onDestroy() {
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         dismissResult()
         bubble.remove()
         capturer?.stop()
@@ -141,10 +175,24 @@ class OverlayService : LifecycleService() {
                 dismissResult()
                 bubble.hideForCapture()
                 delay(200) // let the screen redraw without the bubble
-                val bitmap = withContext(Dispatchers.Default) { capturer.latestBitmap() }
+                onScreenMaybeResized()
+                val sizeAtCapture = screenSize
+                val frame = withContext(Dispatchers.Default) { capturer.latestBitmap() }
+                // A frame from before the rotation would put the boxes in the wrong places.
+                val bitmap = if (frame != null && !frame.matches(sizeAtCapture)) {
+                    frame.recycle()
+                    null
+                } else {
+                    frame
+                }
                 bubble.dim()
                 when (val result = translate(bitmap)) {
-                    is Result.Translated -> showResult(result)
+                    // Rotated while translating: the boxes would land in the wrong places.
+                    is Result.Translated -> if (screenSize == sizeAtCapture) {
+                        showResult(result)
+                    } else {
+                        toast(getString(R.string.error_rotated))
+                    }
                     Result.NoFrame -> toast(getString(R.string.error_no_frame))
                     Result.NoText -> toast(getString(R.string.error_no_text))
                     Result.MissingApiKey -> toast(getString(R.string.error_no_key))
@@ -171,6 +219,8 @@ class OverlayService : LifecycleService() {
         resultView?.let { runCatching { windowManager.removeView(it) } }
         resultView = null
     }
+
+    private fun Bitmap.matches(size: Pair<Int, Int>) = width == size.first && height == size.second
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 }

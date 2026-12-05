@@ -18,6 +18,8 @@ tap bubble ──► hide bubble, grab one frame (MediaProjection)
            ──► translations drawn over the original text (overlay)
 ```
 
+When you rotate the phone, the capture follows the new screen size, the bubble stays on its side, and any translations still on screen are closed since the text has moved.
+
 The screenshot itself never leaves the phone. Only the recognised text is sent to your provider.
 
 ### Offline mode
@@ -48,7 +50,7 @@ app/src/main/java/app/tapslate/
 ├── translate/                 # Translator, prompt, TranslateScreenUseCase (OCR → translate)
 ├── ocr/                       # TextRecognizer (ML Kit), ScreenScript
 ├── overlay/                   # foreground service, BubbleController, ResultOverlay
-├── capture/ScreenCapturer.kt  # MediaProjection → ImageReader, keeps newest frame
+├── capture/ScreenCapturer.kt  # MediaProjection → ImageReader, keeps newest frame, follows rotation
 └── settings/                  # DataStore settings per provider, migration, Keystore-encrypted API keys
 ```
 
@@ -70,7 +72,7 @@ Min Android version: 10 (API 29).
 ## Roadmap
 
 - [x] **Phase 0 – Prototype**: bubble, capture, OCR, 3 providers, overlay, encrypted keys
-- [ ] **Phase 1 – MVP**: onboarding with permission explanations, Room translation cache, rotation support, better text fitting
+- [ ] **Phase 1 – MVP**: onboarding with permission explanations, Room translation cache, ~~rotation support~~ done, better text fitting
 - [ ] **Phase 2 – Quality**: vision mode (send screenshot to multimodal models for scripts ML Kit can't read), streaming, region select, glossary/custom prompt, cost estimate
 - [ ] **Phase 3 – Release**: privacy policy, Play Data Safety form, F-Droid build, closed beta
 - [ ] **Phase 4 – Extras**: ~~offline mode (ML Kit Translate)~~ done, Gemini Nano, auto-translate on screen change, quick-settings tile, "Translate" in text-selection menu
@@ -79,7 +81,6 @@ Min Android version: 10 (API 29).
 
 - Apps using `FLAG_SECURE` (banking, some streaming apps) appear black and can't be translated.
 - ML Kit's Latin model is used; Chinese, Japanese, Korean, Devanagari need their extra model; Arabic/Cyrillic need vision mode (Phase 2).
-- Screen rotation after starting isn't handled yet. Restart the bubble after rotating.
 - Overlay alignment may be slightly off on some devices with unusual cutouts.
 
 ## Privacy
