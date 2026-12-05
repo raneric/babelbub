@@ -1,29 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Babelbub mark: two overlapping speech bubbles, the front one holding lines of text. -->
+<!-- Babelbub mark: a magnifying lens over a line of text. Latin letters outside the lens
+     turn into a Chinese character under the glass. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Artwork spans x 26..84, y 26..86; scaled into the 66dp safe zone and centred. -->
+    <!-- Artwork spans x 19..89, y 33..76; scaled into the 66dp safe zone around the centre. -->
     <group
-        android:pivotX="55"
-        android:pivotY="56"
+        android:pivotX="54"
+        android:pivotY="54"
         android:scaleX="0.8"
         android:scaleY="0.8"
-        android:translateX="-1"
-        android:translateY="-2">
+        android:translateY="-0.5">
         <path
-            android:fillColor="@color/ic_launcher_accent"
-            android:pathData="M57,26 H71 A11,11 0 0 1 82,37 V44 L84,58 L70,52 H57 A11,11 0 0 1 46,41 V37 A11,11 0 0 1 57,26 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:strokeColor="@color/ic_launcher_background"
-            android:strokeWidth="3.5"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3.6"
+            android:strokeLineCap="round"
             android:strokeLineJoin="round"
-            android:pathData="M39,42 H59 A13,13 0 0 1 72,55 V63 A13,13 0 0 1 59,76 H44 L28,86 L26,66 V55 A13,13 0 0 1 39,42 Z" />
+            android:pathData="M30.5,47 V58 M20.5,53 A5,5 0 1 1 30.5,53 A5,5 0 1 1 20.5,53 Z M77.5,39 V58 M77.5,53 A5,5 0 1 1 87.5,53 A5,5 0 1 1 77.5,53 Z" />
         <path
-            android:fillColor="@color/ic_launcher_background"
-            android:pathData="M37,55 H61 A2,2 0 0 1 61,59 H37 A2,2 0 0 1 37,55 Z M37,63 H51 A2,2 0 0 1 51,67 H37 A2,2 0 0 1 37,63 Z" />
+            android:fillColor="#33FFFFFF"
+            android:pathData="M38,50 A16,16 0 1 1 70,50 A16,16 0 1 1 38,50 Z" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M47.5,45 H60.5 V54 H47.5 Z M54,39.5 V60.5" />
+        <path
+            android:strokeColor="@color/ic_launcher_accent"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M67,63 L76,72" />
+        <path
+            android:strokeColor="@color/ic_launcher_accent"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M37,50 A17,17 0 1 1 71,50 A17,17 0 1 1 37,50 Z" />
     </group>
 </vector>

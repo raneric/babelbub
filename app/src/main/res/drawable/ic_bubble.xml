@@ -1,21 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Babelbub mark, single colour: the floating bubble and the Quick Settings tile. -->
+<!-- Babelbub mark, single colour: the floating bubble, notification and Quick Settings tile.
+     Simplified to the lens with the Chinese character under the glass. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="62"
-    android:viewportHeight="62">
+    android:viewportWidth="48"
+    android:viewportHeight="48">
     <group
-        android:translateX="-24"
-        android:translateY="-25">
+        android:translateX="-33"
+        android:translateY="-29">
         <path
             android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="4"
+            android:strokeWidth="3.6"
+            android:strokeLineCap="round"
             android:strokeLineJoin="round"
-            android:pathData="M57,26 H71 A11,11 0 0 1 82,37 V44 L84,58 L70,52 H57 A11,11 0 0 1 46,41 V37 A11,11 0 0 1 57,26 Z" />
+            android:pathData="M47.5,45 H60.5 V54 H47.5 Z M54,39.5 V60.5" />
         <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M39,42 H59 A13,13 0 0 1 72,55 V63 A13,13 0 0 1 59,76 H44 L28,86 L26,66 V55 A13,13 0 0 1 39,42 Z M37,55 H61 A2,2 0 0 1 61,59 H37 A2,2 0 0 1 37,55 Z M37,63 H51 A2,2 0 0 1 51,67 H37 A2,2 0 0 1 37,63 Z" />
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M67,63 L76,72" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M37,50 A17,17 0 1 1 71,50 A17,17 0 1 1 37,50 Z" />
     </group>
 </vector>
