@@ -1,4 +1,4 @@
-package app.tapslate.feature.setup.ui
+package app.tapslate.provider.offline.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,26 +26,33 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tapslate.R
-import app.tapslate.feature.setup.OfflineError
+import app.tapslate.provider.ProviderConfig
+import app.tapslate.provider.offline.LanguagePackUi
+import app.tapslate.provider.offline.OfflineError
+import app.tapslate.provider.offline.OfflineLanguage
+import app.tapslate.provider.offline.OfflineModels
+import app.tapslate.provider.offline.OfflineProvider
 import app.tapslate.settings.Settings
-import app.tapslate.translate.OfflineLanguage
-import app.tapslate.translate.OfflineModels
 
 /** Offline-mode settings: languages and the ML Kit language packs on the phone. */
 @Composable
-fun OfflineSection(
-    sourceLanguage: String,
-    onSourceLanguage: (String) -> Unit,
-    targetLanguage: String,
-    onTargetLanguage: (String) -> Unit,
-    wifiOnly: Boolean,
-    onWifiOnly: (Boolean) -> Unit,
-    downloaded: Set<String>,
-    downloading: Set<String>,
-    error: OfflineError?,
-    onDownload: (String) -> Unit,
-    onDelete: (String) -> Unit,
+fun OfflineConfigSection(
+    config: ProviderConfig,
+    onChange: (ProviderConfig) -> Unit,
+    packs: LanguagePackUi,
 ) {
+    val sourceLanguage = config[OfflineProvider.SOURCE]
+    val targetLanguage = config[OfflineProvider.TARGET]
+    val wifiOnly = OfflineProvider.wifiOnly(config)
+    val onSourceLanguage = { code: String -> onChange(config.with(OfflineProvider.SOURCE, code)) }
+    val onTargetLanguage = { code: String -> onChange(config.with(OfflineProvider.TARGET, code)) }
+    val onWifiOnly = { on: Boolean -> onChange(config.with(OfflineProvider.WIFI_ONLY, on.toString())) }
+    val onDownload = { code: String -> packs.onDownload(code, wifiOnly) }
+    val onDelete = packs.onDelete
+    val downloaded = packs.state.downloaded
+    val downloading = packs.state.downloading
+    val error = packs.state.error
+
     val languages = OfflineModels.languages
     val autoDetect = stringResource(R.string.offline_auto_detect)
 

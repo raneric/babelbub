@@ -2,16 +2,10 @@ package app.tapslate.ocr
 
 import android.graphics.Bitmap
 import app.tapslate.core.await
-import app.tapslate.settings.ScreenScript
 import app.tapslate.translate.TextSegment
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
-import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
-import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
-import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 /**
  * On-device OCR with ML Kit's bundled models. The screenshot never leaves the phone;
@@ -27,14 +21,7 @@ object TextExtractor {
     @Synchronized
     private fun recognizer(script: ScreenScript): TextRecognizer {
         current?.let { (s, r) -> if (s == script) return r else r.close() }
-        val options = when (script) {
-            ScreenScript.LATIN -> TextRecognizerOptions.DEFAULT_OPTIONS
-            ScreenScript.CHINESE -> ChineseTextRecognizerOptions.Builder().build()
-            ScreenScript.JAPANESE -> JapaneseTextRecognizerOptions.Builder().build()
-            ScreenScript.KOREAN -> KoreanTextRecognizerOptions.Builder().build()
-            ScreenScript.DEVANAGARI -> DevanagariTextRecognizerOptions.Builder().build()
-        }
-        return TextRecognition.getClient(options).also { current = script to it }
+        return TextRecognition.getClient(script.options()).also { current = script to it }
     }
 
     suspend fun extract(bitmap: Bitmap, script: ScreenScript): List<TextSegment> {
@@ -56,7 +43,4 @@ object TextExtractor {
         current?.second?.close()
         current = null
     }
-
-    private val ScreenScript.joinsWithoutSpace: Boolean
-        get() = this == ScreenScript.CHINESE || this == ScreenScript.JAPANESE
 }

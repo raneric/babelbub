@@ -2,22 +2,35 @@ package app.tapslate.feature.setup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.tapslate.ocr.ScreenScript
+import app.tapslate.provider.ProviderConfig
+import app.tapslate.provider.ProviderRegistry
+import app.tapslate.provider.TranslationProvider
 import app.tapslate.provider.offline.LanguagePackRepository
-import app.tapslate.settings.Provider
-import app.tapslate.settings.ScreenScript
+import app.tapslate.provider.offline.LanguagePackState
+import app.tapslate.provider.offline.OfflineError
 import app.tapslate.settings.Settings
 import app.tapslate.settings.SettingsStore
+import app.tapslate.settings.configFor
+import app.tapslate.settings.switchedTo
+import app.tapslate.settings.withConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * Owns the setup screen's state: loads and saves settings, the API key and the offline
- * language packs, and decides whether Start is allowed. Survives rotation.
+ * language packs, and asks the selected provider whether Start is allowed. Survives rotation.
+ * Knows no provider in particular: everything provider-specific goes through [registry].
  *
  * Built by [SetupViewModelFactory] from the app's [app.tapslate.core.AppContainer].
  *
@@ -25,6 +38,7 @@ import kotlinx.coroutines.launch
  */
 class SetupViewModel(
     private val settings: SettingsStore,
+    private val registry: ProviderRegistry,
     private val packs: LanguagePackRepository,
     running: StateFlow<Boolean>,
 ) : ViewModel() {
@@ -34,98 +48,120 @@ class SetupViewModel(
 
     val state: StateFlow<SetupUiState> = ui.asStateFlow()
 
+    /** Chip order on screen. */
+    val providers: List<TranslationProvider> get() = registry.all
+
+    /** All saved values, edited in memory; written by [save]. */
+    private var draft = Settings()
+
+    private val provider: TranslationProvider get() = registry.byId(ui.value.providerId)
+
     init {
         viewModelScope.launch {
             running.collect { r -> ui.update { it.copy(running = r) } }
         }
         viewModelScope.launch {
-            val s = settings.settings.first()
-            val hasKey = settings.hasApiKey(s.provider)
+            val saved = settings.settings.first()
+            val provider = registry.byId(saved.providerId)
+            draft = saved.withConfig(provider.id, saved.configFor(provider))
+            val hasKey = settings.hasApiKey(provider.id)
+            val requirement = provider.missingRequirement(draft.configFor(provider), hasKey)
             ui.update {
                 it.copy(
                     loaded = true,
-                    provider = s.provider,
-                    model = s.model,
-                    baseUrl = s.baseUrl,
-                    targetLanguage = s.targetLanguage,
+                    providerId = provider.id,
+                    providerConfig = draft.configFor(provider),
                     hasSavedKey = hasKey,
-                    screenScript = s.screenScript,
-                    offline = it.offline.copy(
-                        source = s.offlineSourceLanguage,
-                        target = s.offlineTargetLanguage,
-                        wifiOnly = s.offlineWifiOnly,
-                    ),
+                    screenScript = saved.screenScript,
+                    providerRequirement = requirement,
                 )
             }
-            if (s.provider.isOnDevice) refreshPacks()
+            refreshPacks()
+            watchReadiness()
         }
     }
 
+    /** Re-asks the provider what it needs whenever something it depends on changes. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun watchReadiness() {
+        viewModelScope.launch {
+            ui.map { ReadinessInputs(it.providerId, it.providerConfig, it.hasApiKey, it.languagePacks.downloaded) }
+                .distinctUntilChanged()
+                .mapLatest { inputs ->
+                    inputs to registry.byId(inputs.providerId).missingRequirement(inputs.config, inputs.hasApiKey)
+                }
+                // Drop results computed for inputs that changed meanwhile.
+                .filter { (inputs, _) -> inputs.providerId == ui.value.providerId && inputs.config == ui.value.providerConfig }
+                .collect { (_, requirement) -> ui.update { it.copy(providerRequirement = requirement) } }
+        }
+    }
+
+    private data class ReadinessInputs(
+        val providerId: String,
+        val config: ProviderConfig,
+        val hasApiKey: Boolean,
+        val downloadedPacks: Set<String>,
+    )
+
     fun onOverlayPermissionChanged(granted: Boolean) = ui.update { it.copy(overlayGranted = granted) }
 
-    /** Switching provider starts from its defaults and forgets the typed key, like before. */
-    fun onProviderSelected(provider: Provider) {
-        if (ui.value.provider == provider) return
+    /** Model and base URL go back to the new provider's defaults and the typed key is forgotten. */
+    fun onProviderSelected(id: String) {
+        if (ui.value.providerId == id) return
+        val provider = registry.byId(id)
+        draft = draft.switchedTo(provider)
         ui.update {
             it.copy(
-                provider = provider,
-                model = provider.defaultModel,
-                baseUrl = provider.defaultBaseUrl,
+                providerId = provider.id,
+                providerConfig = draft.configFor(provider),
                 apiKeyInput = "",
             )
         }
         if (!ui.value.loaded) return
         viewModelScope.launch {
-            val hasKey = settings.hasApiKey(provider)
-            ui.update { if (it.provider == provider) it.copy(hasSavedKey = hasKey) else it }
-            if (provider.isOnDevice) refreshPacks()
+            val hasKey = settings.hasApiKey(provider.id)
+            ui.update { if (it.providerId == provider.id) it.copy(hasSavedKey = hasKey) else it }
+            refreshPacks()
         }
     }
 
-    fun onModelChanged(value: String) = ui.update { it.copy(model = value) }
-    fun onBaseUrlChanged(value: String) = ui.update { it.copy(baseUrl = value) }
-    fun onApiKeyChanged(value: String) = ui.update { it.copy(apiKeyInput = value) }
-    fun onTargetLanguageChanged(value: String) = ui.update { it.copy(targetLanguage = value) }
-    fun onScreenScriptSelected(script: ScreenScript) = ui.update { it.copy(screenScript = script) }
-
-    fun onOfflineSourceChanged(code: String) = ui.update {
-        it.copy(
-            offline = it.offline.copy(source = code),
-            // A known source language tells us which OCR model to use.
-            screenScript = if (code == Settings.AUTO_DETECT) it.screenScript else ScreenScript.forLanguage(code),
-        )
+    fun onConfigChanged(config: ProviderConfig) {
+        val provider = provider
+        val old = ui.value.providerConfig
+        draft = draft.withConfig(provider.id, config)
+        val script = provider.screenScriptAfterChange(old, config)
+        ui.update { it.copy(providerConfig = config, screenScript = script ?: it.screenScript) }
     }
 
-    fun onOfflineTargetChanged(code: String) = updateOffline { copy(target = code) }
-    fun onWifiOnlyChanged(wifiOnly: Boolean) = updateOffline { copy(wifiOnly = wifiOnly) }
+    fun onApiKeyChanged(value: String) = ui.update { it.copy(apiKeyInput = value) }
+    fun onScreenScriptSelected(script: ScreenScript) = ui.update { it.copy(screenScript = script) }
 
-    fun onDownloadPack(code: String) {
-        val offline = ui.value.offline
-        if (code in offline.downloading) return
-        updateOffline { copy(error = null, downloading = downloading + code) }
+    fun onDownloadPack(code: String, wifiOnly: Boolean) {
+        if (code in ui.value.languagePacks.downloading) return
+        updatePacks { copy(error = null, downloading = downloading + code) }
         viewModelScope.launch {
             try {
-                packs.download(code, offline.wifiOnly)
+                packs.download(code, wifiOnly)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                updateOffline { copy(error = OfflineError.DownloadFailed(code, e.message ?: "")) }
+                updatePacks { copy(error = OfflineError.DownloadFailed(code, e.message ?: "")) }
             } finally {
-                updateOffline { copy(downloading = downloading - code) }
+                updatePacks { copy(downloading = downloading - code) }
             }
             refreshPacks()
         }
     }
 
     fun onDeletePack(code: String) {
-        updateOffline { copy(error = null) }
+        updatePacks { copy(error = null) }
         viewModelScope.launch {
             try {
                 packs.delete(code)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                updateOffline { copy(error = e.message?.let { OfflineError.Other(it) }) }
+                updatePacks { copy(error = e.message?.let { OfflineError.Other(it) }) }
             }
             refreshPacks()
         }
@@ -152,33 +188,26 @@ class SetupViewModel(
 
     private suspend fun saveAll() {
         val s = ui.value
-        settings.save(
-            Settings(
-                provider = s.provider,
-                model = s.model,
-                baseUrl = s.baseUrl,
-                targetLanguage = s.targetLanguage,
-                offlineSourceLanguage = s.offline.source,
-                offlineTargetLanguage = s.offline.target,
-                offlineWifiOnly = s.offline.wifiOnly,
-                screenScript = s.screenScript,
-            ),
-        )
-        if (s.provider.requiresApiKey && s.apiKeyInput.isNotBlank()) {
-            settings.saveApiKey(s.provider, s.apiKeyInput)
+        val provider = provider
+        settings.save(draft.copy(screenScript = s.screenScript))
+        if (provider.needsApiKey && s.apiKeyInput.isNotBlank()) {
+            settings.saveApiKey(provider.id, s.apiKeyInput)
             ui.update { it.copy(apiKeyInput = "", hasSavedKey = true) }
         }
     }
 
-    /** Re-reads the packs on the phone; on failure says why instead of silently disabling Start. */
+    /**
+     * Re-reads the packs on the phone; on failure says why instead of silently disabling Start.
+     * Done for every provider: it's cheap, and the result only shows in the offline settings.
+     */
     private suspend fun refreshPacks() {
         try {
             val downloaded = packs.downloaded()
-            updateOffline { copy(downloaded = downloaded) }
+            updatePacks { copy(downloaded = downloaded) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            updateOffline {
+            updatePacks {
                 copy(
                     downloaded = emptySet(),
                     error = OfflineError.PacksCheckFailed(e.message ?: e.javaClass.simpleName),
@@ -187,6 +216,6 @@ class SetupViewModel(
         }
     }
 
-    private fun updateOffline(change: OfflineUiState.() -> OfflineUiState) =
-        ui.update { it.copy(offline = it.offline.change()) }
+    private fun updatePacks(change: LanguagePackState.() -> LanguagePackState) =
+        ui.update { it.copy(languagePacks = it.languagePacks.change()) }
 }

@@ -1,4 +1,4 @@
-package app.tapslate.translate
+package app.tapslate.provider.offline
 
 import com.google.mlkit.nl.translate.TranslateLanguage
 import java.util.Locale

@@ -1,4 +1,4 @@
-package app.tapslate.translate
+package app.tapslate.provider.offline
 
 import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.languageid.LanguageIdentificationOptions
@@ -7,8 +7,9 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import app.tapslate.core.await
-import app.tapslate.provider.offline.LanguagePackRepository
 import app.tapslate.settings.Settings
+import app.tapslate.translate.TextSegment
+import app.tapslate.translate.Translator
 import com.google.mlkit.nl.translate.Translator as MlKitTranslator
 
 /**
@@ -26,8 +27,7 @@ class OfflineTranslator(
     private val packs: LanguagePackRepository,
 ) : Translator {
 
-    /** Ignores [targetLanguage] from the caller: offline mode uses its own language code. */
-    override suspend fun translate(segments: List<TextSegment>, targetLanguage: String): Map<Int, String> {
+    override suspend fun translate(segments: List<TextSegment>): Map<Int, String> {
         val texts = segments.associate { it.id to it.text }
         val fixedSource = sourceLanguage.takeUnless { it == Settings.AUTO_DETECT }
         val plan = if (fixedSource != null) {

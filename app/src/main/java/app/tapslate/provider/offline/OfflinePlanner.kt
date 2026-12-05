@@ -1,4 +1,4 @@
-package app.tapslate.translate
+package app.tapslate.provider.offline
 
 /**
  * Decides which source language each on-screen segment is in, for offline mode.

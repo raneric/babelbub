@@ -18,11 +18,22 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tapslate.R
-import app.tapslate.feature.setup.OfflineUiState
 import app.tapslate.feature.setup.SetupUiState
 import app.tapslate.feature.setup.SetupViewModel
-import app.tapslate.settings.Provider
-import app.tapslate.settings.ScreenScript
+import app.tapslate.ocr.ScreenScript
+import app.tapslate.provider.ApiKeyField
+import app.tapslate.provider.ProviderConfig
+import app.tapslate.provider.ProviderRegistry
+import app.tapslate.provider.ProviderUiContext
+import app.tapslate.provider.Requirement
+import app.tapslate.provider.TranslationProvider
+import app.tapslate.provider.cloud.anthropic.AnthropicProvider
+import app.tapslate.provider.cloud.gemini.GeminiProvider
+import app.tapslate.provider.cloud.openai.OpenAiCompatibleProvider
+import app.tapslate.provider.offline.LanguagePackRepository
+import app.tapslate.provider.offline.LanguagePackState
+import app.tapslate.provider.offline.LanguagePackUi
+import app.tapslate.provider.offline.OfflineProvider
 import app.tapslate.ui.theme.TapslateTheme
 
 /** Connects [SetupScreen] to its [SetupViewModel]. */
@@ -36,25 +47,13 @@ fun SetupRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     SetupScreen(
         state = state,
+        providers = viewModel.providers,
         onGrantOverlay = onGrantOverlay,
         onProviderSelected = viewModel::onProviderSelected,
-        cloud = CloudFields(
-            model = state.model,
-            onModel = viewModel::onModelChanged,
-            baseUrl = state.baseUrl,
-            onBaseUrl = viewModel::onBaseUrlChanged,
-            apiKeyInput = state.apiKeyInput,
-            hasSavedKey = state.hasSavedKey,
-            onApiKey = viewModel::onApiKeyChanged,
-            targetLanguage = state.targetLanguage,
-            onTargetLanguage = viewModel::onTargetLanguageChanged,
-        ),
-        offlineActions = OfflineActions(
-            onSource = viewModel::onOfflineSourceChanged,
-            onTarget = viewModel::onOfflineTargetChanged,
-            onWifiOnly = viewModel::onWifiOnlyChanged,
-            onDownload = viewModel::onDownloadPack,
-            onDelete = viewModel::onDeletePack,
+        onConfigChange = viewModel::onConfigChanged,
+        uiContext = ProviderUiContext(
+            apiKey = ApiKeyField(state.apiKeyInput, state.hasSavedKey, viewModel::onApiKeyChanged),
+            languagePacks = LanguagePackUi(state.languagePacks, viewModel::onDownloadPack, viewModel::onDeletePack),
         ),
         onScreenScriptSelected = viewModel::onScreenScriptSelected,
         onSave = viewModel::save,
@@ -67,10 +66,11 @@ fun SetupRoute(
 @Composable
 fun SetupScreen(
     state: SetupUiState,
+    providers: List<TranslationProvider>,
     onGrantOverlay: () -> Unit,
-    onProviderSelected: (Provider) -> Unit,
-    cloud: CloudFields,
-    offlineActions: OfflineActions,
+    onProviderSelected: (String) -> Unit,
+    onConfigChange: (ProviderConfig) -> Unit,
+    uiContext: ProviderUiContext,
     onScreenScriptSelected: (ScreenScript) -> Unit,
     onSave: () -> Unit,
     onStart: () -> Unit,
@@ -91,11 +91,12 @@ fun SetupScreen(
             PermissionCard(granted = state.overlayGranted, onGrant = onGrantOverlay)
 
             ProviderCard(
-                provider = state.provider,
-                onProviderSelected = onProviderSelected,
-                cloud = cloud,
-                offline = state.offline,
-                offlineActions = offlineActions,
+                providers = providers,
+                selected = ProviderRegistry(providers).byId(state.providerId),
+                onSelect = onProviderSelected,
+                config = state.providerConfig,
+                onConfigChange = onConfigChange,
+                uiContext = uiContext,
             ) {
                 ScreenScriptSection(selected = state.screenScript, onSelect = onScreenScriptSelected)
                 Button(enabled = state.loaded, onClick = onSave) { Text(stringResource(R.string.save)) }
@@ -118,20 +119,29 @@ fun SetupScreen(
 
 // region Previews
 
+/** Previews never touch ML Kit. */
+private object PreviewPacks : LanguagePackRepository {
+    override suspend fun downloaded() = setOf("en")
+    override suspend fun download(code: String, wifiOnly: Boolean) = Unit
+    override suspend fun delete(code: String) = Unit
+}
+
+private val previewProviders: List<TranslationProvider> =
+    listOf(GeminiProvider(), OpenAiCompatibleProvider(), AnthropicProvider(), OfflineProvider(PreviewPacks))
+
 @Composable
 private fun PreviewScreen(state: SetupUiState) {
     TapslateTheme {
         SetupScreen(
             state = state,
+            providers = previewProviders,
             onGrantOverlay = {},
             onProviderSelected = {},
-            cloud = CloudFields(
-                model = state.model, onModel = {},
-                baseUrl = state.baseUrl, onBaseUrl = {},
-                apiKeyInput = state.apiKeyInput, hasSavedKey = state.hasSavedKey, onApiKey = {},
-                targetLanguage = state.targetLanguage, onTargetLanguage = {},
+            onConfigChange = {},
+            uiContext = ProviderUiContext(
+                apiKey = ApiKeyField(state.apiKeyInput, state.hasSavedKey) {},
+                languagePacks = LanguagePackUi(state.languagePacks, { _, _ -> }, {}),
             ),
-            offlineActions = OfflineActions({}, {}, {}, {}, {}),
             onScreenScriptSelected = {},
             onSave = {},
             onStart = {},
@@ -140,42 +150,33 @@ private fun PreviewScreen(state: SetupUiState) {
     }
 }
 
+private fun previewState(providerIndex: Int) = previewProviders[providerIndex].let {
+    SetupUiState(loaded = true, providerId = it.id, providerConfig = it.defaultConfig)
+}
+
 @Preview(showBackground = true, heightDp = 1200)
 @Composable
 private fun FreshInstallPreview() = PreviewScreen(
-    SetupUiState(
-        loaded = true,
-        provider = Provider.GEMINI,
-        model = Provider.GEMINI.defaultModel,
-        baseUrl = Provider.GEMINI.defaultBaseUrl,
-        targetLanguage = "English",
-    ),
+    previewState(0).copy(providerRequirement = Requirement.ApiKey),
 )
 
 @Preview(showBackground = true, heightDp = 1400)
 @Composable
 private fun OfflineMissingPackPreview() = PreviewScreen(
-    SetupUiState(
-        loaded = true,
-        overlayGranted = true,
-        provider = Provider.OFFLINE,
-        offline = OfflineUiState(source = "fr", target = "en", downloaded = setOf("en")),
-    ),
+    previewState(3).let {
+        it.copy(
+            overlayGranted = true,
+            providerConfig = it.providerConfig.with(OfflineProvider.SOURCE, "fr"),
+            languagePacks = LanguagePackState(downloaded = setOf("en")),
+            providerRequirement = Requirement.LanguagePack("fr"),
+        )
+    },
 )
 
 @Preview(showBackground = true, heightDp = 1200)
 @Composable
 private fun ReadyPreview() = PreviewScreen(
-    SetupUiState(
-        loaded = true,
-        overlayGranted = true,
-        provider = Provider.ANTHROPIC,
-        model = Provider.ANTHROPIC.defaultModel,
-        baseUrl = Provider.ANTHROPIC.defaultBaseUrl,
-        targetLanguage = "English",
-        hasSavedKey = true,
-        savedMessageVisible = true,
-    ),
+    previewState(2).copy(overlayGranted = true, hasSavedKey = true, savedMessageVisible = true),
 )
 
 // endregion

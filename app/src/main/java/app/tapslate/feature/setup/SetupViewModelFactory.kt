@@ -15,6 +15,7 @@ val SetupViewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TapslateApp
         SetupViewModel(
             settings = app.container.settingsRepository,
+            registry = app.container.providerRegistry,
             packs = app.container.languagePacks,
             running = OverlayService.running,
         )

@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.tapslate.R
-import app.tapslate.settings.ScreenScript
+import app.tapslate.ocr.ScreenScript
 
 /**
  * "Screen text": the writing system of the screens to translate, which picks the OCR model.

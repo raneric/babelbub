@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.Flow
 interface SettingsStore {
     val settings: Flow<Settings>
     suspend fun save(settings: Settings)
-    suspend fun saveApiKey(provider: Provider, apiKey: String)
-    suspend fun hasApiKey(provider: Provider): Boolean
-    suspend fun apiKey(provider: Provider): String?
-    suspend fun clearApiKey(provider: Provider)
+    suspend fun saveApiKey(providerId: String, apiKey: String)
+    suspend fun hasApiKey(providerId: String): Boolean
+    suspend fun apiKey(providerId: String): String?
+    suspend fun clearApiKey(providerId: String)
 }

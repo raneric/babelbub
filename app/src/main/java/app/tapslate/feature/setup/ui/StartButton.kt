@@ -10,7 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tapslate.R
 import app.tapslate.feature.setup.StartBlocker
-import app.tapslate.translate.OfflineModels
+import app.tapslate.provider.Requirement
+import app.tapslate.provider.offline.OfflineModels
 
 /** Step 3: Stop while the bubble is on; otherwise Start, with a hint when it's disabled. */
 @Composable
@@ -48,9 +49,14 @@ fun StartButton(
 private fun StartBlocker.message(): String? = when (this) {
     StartBlocker.Loading -> null
     StartBlocker.OverlayPermission -> stringResource(R.string.start_hint_overlay)
-    is StartBlocker.LanguagePack ->
+    is StartBlocker.Provider -> requirement.message()
+}
+
+@Composable
+private fun Requirement.message(): String = when (this) {
+    is Requirement.LanguagePack ->
         stringResource(R.string.start_hint_download_pack, OfflineModels.displayName(code))
-    StartBlocker.ApiKey -> stringResource(R.string.start_hint_api_key)
-    StartBlocker.Model -> stringResource(R.string.start_hint_model)
-    StartBlocker.TargetLanguage -> stringResource(R.string.start_hint_target_language)
+    Requirement.ApiKey -> stringResource(R.string.start_hint_api_key)
+    Requirement.Model -> stringResource(R.string.start_hint_model)
+    Requirement.TargetLanguage -> stringResource(R.string.start_hint_target_language)
 }

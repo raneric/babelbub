@@ -1,0 +1,64 @@
+package app.tapslate.provider.cloud
+
+import androidx.compose.runtime.Composable
+import app.tapslate.core.http.JsonHttp
+import app.tapslate.provider.ProviderConfig
+import app.tapslate.provider.ProviderUiContext
+import app.tapslate.provider.Requirement
+import app.tapslate.provider.TranslationProvider
+import app.tapslate.provider.cloud.ui.LlmConfigFields
+import app.tapslate.translate.TranslationPrompt
+import app.tapslate.translate.Translator
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * Shared flow for AI providers: build the prompt → POST JSON → pull the reply text → parse.
+ * Subclasses only describe their HTTP request and where the reply text is.
+ *
+ * Config keys: [MODEL], [BASE_URL], [TARGET_LANGUAGE].
+ */
+abstract class LlmProvider : TranslationProvider {
+    override val needsApiKey = true
+
+    /** Whether the settings show the Base URL field. */
+    protected open val showsBaseUrl: Boolean = false
+
+    internal abstract fun url(config: ProviderConfig): String
+    internal abstract fun headers(apiKey: String): Map<String, String>
+    internal abstract fun body(config: ProviderConfig, system: String, user: String): JsonObject
+    /** The model's reply text. Throws if the response has none. */
+    internal abstract fun extractText(response: JsonObject): String
+
+    final override fun createTranslator(config: ProviderConfig, apiKey: String?): Translator =
+        Translator { segments ->
+            val target = config[TARGET_LANGUAGE]
+            val response = JsonHttp.post(
+                url(config),
+                headers(apiKey.orEmpty()),
+                body(config, TranslationPrompt.system(target), TranslationPrompt.user(segments)),
+            )
+            TranslationPrompt.parse(extractText(response))
+        }
+
+    override suspend fun missingRequirement(config: ProviderConfig, hasApiKey: Boolean): Requirement? = when {
+        !hasApiKey -> Requirement.ApiKey
+        config[MODEL].isBlank() -> Requirement.Model
+        config[TARGET_LANGUAGE].isBlank() -> Requirement.TargetLanguage
+        else -> null
+    }
+
+    @Composable
+    override fun ConfigSection(config: ProviderConfig, onChange: (ProviderConfig) -> Unit, ui: ProviderUiContext) =
+        LlmConfigFields(config, onChange, ui.apiKey, showBaseUrl = showsBaseUrl)
+
+    /** Default config shared by every AI provider; [TARGET_LANGUAGE] starts as English. */
+    protected fun config(model: String, baseUrl: String) = ProviderConfig(
+        mapOf(MODEL to model, BASE_URL to baseUrl, TARGET_LANGUAGE to "English"),
+    )
+
+    companion object {
+        const val MODEL = "model"
+        const val BASE_URL = "baseUrl"
+        const val TARGET_LANGUAGE = "targetLanguage"
+    }
+}

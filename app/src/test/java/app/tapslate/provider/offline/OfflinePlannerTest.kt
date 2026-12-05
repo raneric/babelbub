@@ -1,4 +1,4 @@
-package app.tapslate.translate
+package app.tapslate.provider.offline
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

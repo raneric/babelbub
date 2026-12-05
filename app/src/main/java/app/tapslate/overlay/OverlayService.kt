@@ -34,10 +34,10 @@ import app.tapslate.R
 import app.tapslate.TapslateApp
 import app.tapslate.capture.ScreenCapturer
 import app.tapslate.ocr.TextExtractor
-import app.tapslate.provider.offline.LanguagePackRepository
+import app.tapslate.provider.ProviderRegistry
+import app.tapslate.provider.offline.OfflineEngines
 import app.tapslate.settings.SettingsStore
-import app.tapslate.translate.OfflineEngines
-import app.tapslate.translate.TranslatorFactory
+import app.tapslate.settings.configFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -79,7 +79,7 @@ class OverlayService : LifecycleService() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var settings: SettingsStore
-    private lateinit var languagePacks: LanguagePackRepository
+    private lateinit var registry: ProviderRegistry
     private var projection: MediaProjection? = null
     private var capturer: ScreenCapturer? = null
     private var bubble: ImageView? = null
@@ -92,7 +92,7 @@ class OverlayService : LifecycleService() {
         windowManager = getSystemService(WindowManager::class.java)
         val container = (application as TapslateApp).container
         settings = container.settingsRepository
-        languagePacks = container.languagePacks
+        registry = container.providerRegistry
         createChannel()
     }
 
@@ -178,14 +178,15 @@ class OverlayService : LifecycleService() {
                     return@launch
                 }
 
-                val key = if (current.provider.requiresApiKey) {
-                    checkNotNull(settings.apiKey(current.provider)) { getString(R.string.error_no_key) }
+                val provider = registry.byId(current.providerId)
+                val config = current.configFor(provider)
+                val key = if (provider.needsApiKey) {
+                    checkNotNull(settings.apiKey(provider.id)) { getString(R.string.error_no_key) }
                 } else {
                     null
                 }
 
-                val translations = TranslatorFactory.create(current, key, languagePacks)
-                    .translate(segments, current.targetLanguage)
+                val translations = provider.createTranslator(config, key).translate(segments)
                 showResult(ResultOverlay(this@OverlayService, segments, translations) { dismissResult() })
             } catch (e: CancellationException) {
                 throw e
