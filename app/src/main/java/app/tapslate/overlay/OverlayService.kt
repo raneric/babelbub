@@ -22,6 +22,7 @@ import app.tapslate.R
 import app.tapslate.TapslateApp
 import app.tapslate.capture.ScreenCapturer
 import app.tapslate.core.AppContainer
+import app.tapslate.feature.tile.BubbleTileService
 import app.tapslate.translate.TranslateScreenUseCase
 import app.tapslate.translate.TranslateScreenUseCase.Result
 import kotlinx.coroutines.CancellationException
@@ -129,6 +130,7 @@ class OverlayService : LifecycleService() {
         bubble.show(width, height)
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, mainHandler)
         _running.value = true
+        BubbleTileService.requestUpdate(this)
         return START_NOT_STICKY
     }
 
@@ -163,6 +165,7 @@ class OverlayService : LifecycleService() {
         container.offlineEngines.closeAll()
         container.textRecognizer.close()
         _running.value = false
+        BubbleTileService.requestUpdate(this)
         super.onDestroy()
     }
 

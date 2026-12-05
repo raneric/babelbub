@@ -51,6 +51,10 @@
     <string name="notification_text">Tap the bubble to translate the screen</string>
     <string name="stop">Stop</string>
 
+    <string name="tile_label">Tapslate</string>
+    <string name="tile_hint_overlay">Allow \"Display over other apps\" in Tapslate first</string>
+    <string name="tile_hint_setup">Finish setting up Tapslate first</string>
+
     <string name="error_no_frame">Screen not captured yet, try again</string>
     <string name="error_no_text">No text found on screen</string>
     <string name="error_no_key">Add your API key in Tapslate first</string>

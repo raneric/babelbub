@@ -1,3 +1,5 @@
 <resources>
     <style name="Theme.Tapslate" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- No window of its own: only the system's screen-capture dialog shows. -->
+    <style name="Theme.Tapslate.Translucent" parent="android:Theme.Translucent.NoTitleBar" />
 </resources>

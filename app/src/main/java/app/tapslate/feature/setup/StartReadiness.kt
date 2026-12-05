@@ -1,6 +1,9 @@
 package app.tapslate.feature.setup
 
+import app.tapslate.provider.ProviderRegistry
 import app.tapslate.provider.Requirement
+import app.tapslate.settings.SettingsStore
+import kotlinx.coroutines.flow.first
 
 /** Why the Start button is disabled. The UI turns each one into a hint. */
 sealed interface StartBlocker {
@@ -28,4 +31,20 @@ fun startBlocker(
     !overlayGranted -> StartBlocker.OverlayPermission
     providerRequirement != null -> StartBlocker.Provider(providerRequirement)
     else -> null
+}
+
+/**
+ * [startBlocker] for the saved settings, for starting without the setup screen
+ * (e.g. from the Quick Settings tile). Unsaved edits on the setup screen are not seen.
+ */
+suspend fun savedStartBlocker(
+    settings: SettingsStore,
+    registry: ProviderRegistry,
+    overlayGranted: Boolean,
+): StartBlocker? {
+    if (!overlayGranted) return StartBlocker.OverlayPermission
+    val provider = registry.byId(settings.appSettings.first().providerId)
+    val config = settings.providerConfig(provider).first()
+    val requirement = provider.missingRequirement(config, settings.hasApiKey(provider.id))
+    return startBlocker(loaded = true, overlayGranted = true, providerRequirement = requirement)
 }

@@ -24,6 +24,10 @@ When you rotate the phone, the capture follows the new screen size, the bubble s
 
 The screenshot itself never leaves the phone. Only the recognised text is sent to your provider.
 
+### Quick Settings tile
+
+Add the **Tapslate** tile to Quick Settings (pull down the notification shade twice, tap the pencil, drag the tile in) to turn the bubble on and off without opening the app. The tile is lit while the bubble is on. Turning it on still shows Android's screen-capture dialog, since Android asks for every capture session. If setup isn't finished (overlay permission, API key, language pack…), the tile opens the setup screen instead.
+
 ### Offline mode
 
 With the *Offline (on-device)* provider, the last step is replaced by ML Kit Translation running on the phone:
@@ -46,6 +50,7 @@ app/src/main/java/app/tapslate/
 ├── MainActivity.kt            # permissions + start/stop
 ├── core/                      # AppContainer (manual DI), Task.await(), JSON HTTP
 ├── feature/setup/             # SetupViewModel + Compose setup screen (cards)
+├── feature/tile/              # Quick Settings tile + invisible activity for capture consent
 ├── provider/                  # TranslationProvider interface + ProviderRegistry
 │   ├── cloud/                 # LlmProvider base; Gemini, OpenAI-compatible, Anthropic
 │   └── offline/               # on-device ML Kit translation, language packs
