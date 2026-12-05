@@ -2,7 +2,11 @@ package app.tapslate.translate
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -69,9 +73,27 @@ class OpenAiCompatibleTranslator(
             if (apiKey.isNotBlank()) put("Authorization", "Bearer $apiKey")
         }
         val response = Http.postJson("$baseUrl/chat/completions", headers, body)
-        val content = response["choices"]!!.jsonArray[0]
-            .jsonObject["message"]!!.jsonObject["content"]!!.jsonPrimitive.content
-        return TranslationPrompt.parse(content)
+        val message = response["choices"]!!.jsonArray[0].jsonObject["message"]!!.jsonObject
+        return TranslationPrompt.parse(messageText(message["content"]))
+    }
+
+    /**
+     * Most servers send `content` as a string. Some (e.g. Mistral's Magistral reasoning models)
+     * send a list of parts like `{"type":"thinking",…}` and `{"type":"text","text":"…"}`;
+     * keep only the text parts.
+     */
+    private fun messageText(content: JsonElement?): String = when (content) {
+        null, JsonNull -> throw IOException("The provider returned an empty reply")
+        is JsonPrimitive -> content.content
+        is JsonArray -> content.joinToString("") { part ->
+            val obj = part as? JsonObject
+            if (obj?.get("type")?.jsonPrimitive?.content == "text") {
+                obj["text"]?.jsonPrimitive?.content.orEmpty()
+            } else {
+                ""
+            }
+        }
+        is JsonObject -> throw IOException("Unexpected reply format from the provider")
     }
 }
 

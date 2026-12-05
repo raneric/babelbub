@@ -139,6 +139,7 @@ class OverlayService : LifecycleService() {
         projection?.stop()
         projection = null
         OfflineEngines.closeAll()
+        TextExtractor.close()
         _running.value = false
         super.onDestroy()
     }
@@ -161,8 +162,9 @@ class OverlayService : LifecycleService() {
                 bubble.alpha = 0.5f
                 checkNotNull(bitmap) { getString(R.string.error_no_frame) }
 
+                val current = settings.settings.first()
                 val segments = try {
-                    TextExtractor.extract(bitmap)
+                    TextExtractor.extract(bitmap, current.screenScript)
                 } finally {
                     bitmap.recycle()
                 }
@@ -171,7 +173,6 @@ class OverlayService : LifecycleService() {
                     return@launch
                 }
 
-                val current = settings.settings.first()
                 val key = if (current.provider.requiresApiKey) {
                     checkNotNull(settings.apiKey(current.provider)) { getString(R.string.error_no_key) }
                 } else {

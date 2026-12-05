@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.tapslate.R
 import app.tapslate.overlay.OverlayService
 import app.tapslate.settings.Provider
+import app.tapslate.settings.ScreenScript
 import app.tapslate.settings.Settings
 import app.tapslate.settings.SettingsRepository
 import app.tapslate.translate.OfflineModels
@@ -61,6 +62,7 @@ fun MainScreen(
     var apiKeyInput by remember { mutableStateOf("") }
     var hasKey by remember { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf<String?>(null) }
+    var screenScript by remember { mutableStateOf(ScreenScript.LATIN) }
 
     // Offline mode
     var offlineSource by remember { mutableStateOf(Settings.AUTO_DETECT) }
@@ -79,6 +81,7 @@ fun MainScreen(
         offlineSource = s.offlineSourceLanguage
         offlineTarget = s.offlineTargetLanguage
         offlineWifiOnly = s.offlineWifiOnly
+        screenScript = s.screenScript
         hasKey = repository.hasApiKey(s.provider)
         loaded = true
     }
@@ -138,6 +141,7 @@ fun MainScreen(
                 offlineSourceLanguage = offlineSource,
                 offlineTargetLanguage = offlineTarget,
                 offlineWifiOnly = offlineWifiOnly,
+                screenScript = screenScript,
             ),
         )
         if (provider.requiresApiKey && apiKeyInput.isNotBlank()) {
@@ -223,7 +227,11 @@ fun MainScreen(
                     if (provider.isOnDevice) {
                         OfflineSection(
                             sourceLanguage = offlineSource,
-                            onSourceLanguage = { offlineSource = it },
+                            onSourceLanguage = {
+                                offlineSource = it
+                                // A known source language tells us which OCR model to use.
+                                if (it != Settings.AUTO_DETECT) screenScript = ScreenScript.forLanguage(it)
+                            },
                             targetLanguage = offlineTarget,
                             onTargetLanguage = { offlineTarget = it },
                             wifiOnly = offlineWifiOnly,
@@ -271,6 +279,17 @@ fun MainScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                    Text(stringResource(R.string.screen_text_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.screen_text_body), style = MaterialTheme.typography.bodySmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ScreenScript.entries.forEach { s ->
+                            FilterChip(
+                                selected = screenScript == s,
+                                onClick = { screenScript = s },
+                                label = { Text(s.label) },
+                            )
+                        }
                     }
                     Button(
                         enabled = loaded,

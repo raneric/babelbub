@@ -22,6 +22,7 @@ class SettingsRepository(context: Context) {
         val OFFLINE_SOURCE = stringPreferencesKey("offline_source_language")
         val OFFLINE_TARGET = stringPreferencesKey("offline_target_language")
         val OFFLINE_WIFI_ONLY = booleanPreferencesKey("offline_wifi_only")
+        val SCREEN_SCRIPT = stringPreferencesKey("screen_script")
         fun apiKey(provider: Provider) = stringPreferencesKey("api_key_${provider.name}")
     }
 
@@ -37,6 +38,9 @@ class SettingsRepository(context: Context) {
             offlineSourceLanguage = prefs[Keys.OFFLINE_SOURCE] ?: Settings.AUTO_DETECT,
             offlineTargetLanguage = prefs[Keys.OFFLINE_TARGET] ?: "en",
             offlineWifiOnly = prefs[Keys.OFFLINE_WIFI_ONLY] ?: true,
+            screenScript = prefs[Keys.SCREEN_SCRIPT]
+                ?.let { runCatching { ScreenScript.valueOf(it) }.getOrNull() }
+                ?: ScreenScript.LATIN,
         )
     }
 
@@ -49,6 +53,7 @@ class SettingsRepository(context: Context) {
             prefs[Keys.OFFLINE_SOURCE] = settings.offlineSourceLanguage
             prefs[Keys.OFFLINE_TARGET] = settings.offlineTargetLanguage
             prefs[Keys.OFFLINE_WIFI_ONLY] = settings.offlineWifiOnly
+            prefs[Keys.SCREEN_SCRIPT] = settings.screenScript.name
         }
     }
 

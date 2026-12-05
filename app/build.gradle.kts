@@ -57,8 +57,13 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
-    // Bundled model: runs fully on-device, no download, no network.
+    // Bundled models: run fully on-device, no download, no network.
+    // Latin is the default; the others are picked under "Screen text" (each also reads Latin).
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.text.recognition.chinese)
+    implementation(libs.mlkit.text.recognition.japanese)
+    implementation(libs.mlkit.text.recognition.korean)
+    implementation(libs.mlkit.text.recognition.devanagari)
     // Offline mode: on-device translation. Language packs (~30 MB each) are downloaded
     // once from Google on request, then translation runs with no network.
     implementation(libs.mlkit.translate)
