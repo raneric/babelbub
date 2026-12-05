@@ -47,7 +47,7 @@ Why not AccessibilityService? Google Play restricts it to real accessibility too
 ## Project layout
 
 ```
-app/src/main/java/app/tapslate/
+app/src/main/java/app/babelbub/
 ├── BabelbubApp.kt             # Application; creates the AppContainer
 ├── MainActivity.kt            # permissions + start/stop
 ├── core/                      # AppContainer (manual DI), Task.await(), JSON HTTP

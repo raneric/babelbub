@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "app.tapslate"
+    namespace = "app.babelbub"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.tapslate"
+        applicationId = "app.babelbub"
         minSdk = 29
         targetSdk = 36
         versionCode = 1

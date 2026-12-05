@@ -14,13 +14,13 @@ Each step must build, pass tests and keep the app behaving the same before the n
 
 ## Project facts (shared by all steps)
 
-- Single Android app module `:app`, package `app.tapslate`, Kotlin + Jetpack Compose (Material 3).
+- Single Android app module `:app`, package `app.babelbub`, Kotlin + Jetpack Compose (Material 3).
 - No DI framework. No ViewModel yet. Coroutines + DataStore Preferences + OkHttp + kotlinx.serialization.
 - ML Kit: text recognition (Latin, Chinese, Japanese, Korean, Devanagari, all bundled), translate, language-id.
-- Unit tests: `app/src/test/java/app/tapslate/translate/OfflinePlannerTest.kt`, `TranslationPromptTest.kt`.
+- Unit tests: `app/src/test/java/app/babelbub/translate/OfflinePlannerTest.kt`, `TranslationPromptTest.kt`.
   Run with `./gradlew :app:testDebugUnitTest`. Build with `./gradlew :app:assembleDebug`.
 
-Current source layout (`app/src/main/java/app/tapslate/`):
+Current source layout (`app/src/main/java/app/babelbub/`):
 
 ```
 MainActivity.kt                 hosts MainScreen, overlay permission, screen-capture consent
@@ -44,7 +44,7 @@ ui/theme/Theme.kt
 ## Target layout (after step 5)
 
 ```
-app.tapslate/
+app.babelbub/
 ├── BabelbubApp.kt               Application; creates AppContainer
 ├── MainActivity.kt
 ├── core/
