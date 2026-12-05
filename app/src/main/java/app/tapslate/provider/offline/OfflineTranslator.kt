@@ -7,7 +7,6 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import app.tapslate.core.await
-import app.tapslate.settings.Settings
 import app.tapslate.translate.TextSegment
 import app.tapslate.translate.Translator
 import com.google.mlkit.nl.translate.Translator as MlKitTranslator
@@ -17,7 +16,7 @@ import com.google.mlkit.nl.translate.Translator as MlKitTranslator
  * language packs are managed from the settings screen, so a tap never starts a
  * 30 MB download on mobile data.
  *
- * @param sourceLanguage ML Kit language code, or [Settings.AUTO_DETECT]
+ * @param sourceLanguage ML Kit language code, or [OfflineProvider.AUTO_DETECT]
  * @param targetLanguage ML Kit language code
  * @param packs where to check which language packs are on the phone
  */
@@ -29,7 +28,7 @@ class OfflineTranslator(
 
     override suspend fun translate(segments: List<TextSegment>): Map<Int, String> {
         val texts = segments.associate { it.id to it.text }
-        val fixedSource = sourceLanguage.takeUnless { it == Settings.AUTO_DETECT }
+        val fixedSource = sourceLanguage.takeUnless { it == OfflineProvider.AUTO_DETECT }
         val plan = if (fixedSource != null) {
             OfflinePlanner.plan(texts, this.targetLanguage, fixedSource)
         } else {

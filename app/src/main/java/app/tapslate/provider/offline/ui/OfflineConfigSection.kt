@@ -32,7 +32,6 @@ import app.tapslate.provider.offline.OfflineError
 import app.tapslate.provider.offline.OfflineLanguage
 import app.tapslate.provider.offline.OfflineModels
 import app.tapslate.provider.offline.OfflineProvider
-import app.tapslate.settings.Settings
 
 /** Offline-mode settings: languages and the ML Kit language packs on the phone. */
 @Composable
@@ -61,9 +60,9 @@ fun OfflineConfigSection(
 
         LanguagePicker(
             label = stringResource(R.string.offline_source),
-            selectedName = if (sourceLanguage == Settings.AUTO_DETECT) autoDetect
+            selectedName = if (sourceLanguage == OfflineProvider.AUTO_DETECT) autoDetect
             else OfflineModels.displayName(sourceLanguage),
-            options = listOf(OfflineLanguage(Settings.AUTO_DETECT, autoDetect)) + languages,
+            options = listOf(OfflineLanguage(OfflineProvider.AUTO_DETECT, autoDetect)) + languages,
             onSelect = onSourceLanguage,
         )
         LanguagePicker(
@@ -78,7 +77,7 @@ fun OfflineConfigSection(
 
         // Packs the current settings need but that aren't on the phone yet.
         val needed = listOfNotNull(
-            sourceLanguage.takeUnless { it == Settings.AUTO_DETECT },
+            sourceLanguage.takeUnless { it == OfflineProvider.AUTO_DETECT },
             targetLanguage,
         ).distinct().filter { it !in downloaded && it !in downloading }
         needed.forEach { code ->

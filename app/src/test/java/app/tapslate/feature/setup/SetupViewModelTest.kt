@@ -12,7 +12,7 @@ import app.tapslate.provider.cloud.gemini.GeminiProvider
 import app.tapslate.provider.cloud.openai.OpenAiCompatibleProvider
 import app.tapslate.provider.offline.OfflineError
 import app.tapslate.provider.offline.OfflineProvider
-import app.tapslate.settings.Settings
+import app.tapslate.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +56,10 @@ class SetupViewModelTest {
 
     @Test
     fun loadsSavedSettings() = runTest(dispatcher) {
-        val store = FakeSettingsStore(Settings(providerId = "ANTHROPIC", model = "m", targetLanguage = "French"))
+        val store = FakeSettingsStore(
+            AppSettings(providerId = "ANTHROPIC"),
+            mutableMapOf("ANTHROPIC" to mapOf("model" to "m", "targetLanguage" to "French")),
+        )
         store.keys["ANTHROPIC"] = "k"
         val vm = viewModel(store)
 
@@ -72,13 +75,16 @@ class SetupViewModelTest {
 
     @Test
     fun unknownSavedProviderFallsBackToFirst() = runTest(dispatcher) {
-        val vm = viewModel(FakeSettingsStore(Settings(providerId = "REMOVED")))
+        val vm = viewModel(FakeSettingsStore(AppSettings(providerId = "REMOVED")))
         assertEquals("GEMINI", vm.state.value.providerId)
     }
 
     @Test
-    fun providerSwitchResetsModelBaseUrlAndKeyInput() = runTest(dispatcher) {
-        val store = FakeSettingsStore(Settings(providerId = "GEMINI", model = "custom", targetLanguage = "German"))
+    fun providerSwitchShowsThatProvidersConfigAndForgetsKeyInput() = runTest(dispatcher) {
+        val store = FakeSettingsStore(
+            AppSettings(providerId = "GEMINI"),
+            mutableMapOf("OPENAI_COMPATIBLE" to mapOf("model" to "mistral-small", "baseUrl" to "https://api.mistral.ai/v1")),
+        )
         store.keys["GEMINI"] = "k"
         val vm = viewModel(store)
         vm.onApiKeyChanged("typed")
@@ -88,18 +94,29 @@ class SetupViewModelTest {
 
         val s = vm.state.value
         assertEquals("OPENAI_COMPATIBLE", s.providerId)
-        assertEquals("gpt-4o-mini", s.providerConfig[LlmProvider.MODEL])
-        assertEquals("https://api.openai.com/v1", s.providerConfig[LlmProvider.BASE_URL])
-        // The language to translate into is a user preference: kept, as before.
-        assertEquals("German", s.providerConfig[LlmProvider.TARGET_LANGUAGE])
+        assertEquals("mistral-small", s.providerConfig[LlmProvider.MODEL])
+        assertEquals("https://api.mistral.ai/v1", s.providerConfig[LlmProvider.BASE_URL])
+        assertEquals("English", s.providerConfig[LlmProvider.TARGET_LANGUAGE])
         assertEquals("", s.apiKeyInput)
         assertFalse(s.hasSavedKey)
         assertEquals(StartBlocker.Provider(Requirement.ApiKey), s.startBlocker)
     }
 
     @Test
+    fun switchingBackKeepsUnsavedEdits() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onConfigChanged(vm.state.value.providerConfig.with(LlmProvider.MODEL, "gemini-2.5-pro"))
+
+        vm.onProviderSelected("ANTHROPIC")
+        assertEquals("claude-haiku-5-5", vm.state.value.providerConfig[LlmProvider.MODEL])
+        vm.onProviderSelected("GEMINI")
+
+        assertEquals("gemini-2.5-pro", vm.state.value.providerConfig[LlmProvider.MODEL])
+    }
+
+    @Test
     fun switchingToOfflineKeepsSavedOfflineLanguages() = runTest(dispatcher) {
-        val vm = viewModel(FakeSettingsStore(Settings(providerId = "GEMINI", offlineSourceLanguage = "fr")))
+        val vm = viewModel(FakeSettingsStore(configs = mutableMapOf("OFFLINE" to mapOf("source" to "fr"))))
 
         vm.onProviderSelected("OFFLINE")
         advanceUntilIdle()
@@ -110,13 +127,13 @@ class SetupViewModelTest {
 
     @Test
     fun offlineSourceSetsScreenScript() = runTest(dispatcher) {
-        val vm = viewModel(FakeSettingsStore(Settings(providerId = "OFFLINE")))
+        val vm = viewModel(FakeSettingsStore(AppSettings(providerId = "OFFLINE")))
         val config = vm.state.value.providerConfig
 
         vm.onConfigChanged(config.with(OfflineProvider.SOURCE, "ja"))
         assertEquals(ScreenScript.JAPANESE, vm.state.value.screenScript)
 
-        vm.onConfigChanged(config.with(OfflineProvider.SOURCE, Settings.AUTO_DETECT))
+        vm.onConfigChanged(config.with(OfflineProvider.SOURCE, OfflineProvider.AUTO_DETECT))
         assertEquals(ScreenScript.JAPANESE, vm.state.value.screenScript)
     }
 
@@ -150,7 +167,10 @@ class SetupViewModelTest {
 
     @Test
     fun downloadSuccessRefreshesPacksAndReadiness() = runTest(dispatcher) {
-        val vm = viewModel(FakeSettingsStore(Settings(providerId = "OFFLINE", offlineSourceLanguage = "fr")))
+        val vm = viewModel(FakeSettingsStore(
+                AppSettings(providerId = "OFFLINE"),
+                mutableMapOf("OFFLINE" to mapOf("source" to "fr")),
+            ))
         assertEquals(StartBlocker.Provider(Requirement.LanguagePack("fr")), vm.state.value.startBlocker)
 
         vm.onDownloadPack("fr", wifiOnly = false)
@@ -163,7 +183,7 @@ class SetupViewModelTest {
     @Test
     fun packCheckFailureIsTyped() = runTest(dispatcher) {
         packs.listError = IllegalStateException("no play services")
-        val vm = viewModel(FakeSettingsStore(Settings(providerId = "OFFLINE")))
+        val vm = viewModel(FakeSettingsStore(AppSettings(providerId = "OFFLINE")))
 
         assertEquals(OfflineError.PacksCheckFailed("no play services"), vm.state.value.languagePacks.error)
         assertEquals(StartBlocker.Provider(Requirement.LanguagePack("en")), vm.state.value.startBlocker)
@@ -180,11 +200,24 @@ class SetupViewModelTest {
         advanceUntilIdle()
 
         assertEquals("secret", store.keys["GEMINI"])
-        assertEquals("gemini-pro", store.current.model)
+        assertEquals("GEMINI", store.current.providerId)
+        assertEquals("gemini-pro", store.configs.getValue("GEMINI")["model"])
         val s = vm.state.value
         assertEquals("", s.apiKeyInput)
         assertTrue(s.hasSavedKey)
         assertTrue(s.savedMessageVisible)
+    }
+
+    @Test
+    fun saveNormalizesTheProvidersConfig() = runTest(dispatcher) {
+        val store = FakeSettingsStore(AppSettings(providerId = "OPENAI_COMPATIBLE"))
+        val vm = viewModel(store)
+        vm.onConfigChanged(vm.state.value.providerConfig.with(LlmProvider.BASE_URL, "http://localhost:11434/v1/"))
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals("http://localhost:11434/v1", store.configs.getValue("OPENAI_COMPATIBLE")["baseUrl"])
     }
 
     @Test
@@ -194,7 +227,7 @@ class SetupViewModelTest {
         vm.onConfigChanged(vm.state.value.providerConfig.with(LlmProvider.TARGET_LANGUAGE, "German"))
 
         var savedLanguage: String? = null
-        vm.saveThen { savedLanguage = store.current.targetLanguage }
+        vm.saveThen { savedLanguage = store.configs["GEMINI"]?.get("targetLanguage") }
         advanceUntilIdle()
 
         assertEquals("German", savedLanguage)

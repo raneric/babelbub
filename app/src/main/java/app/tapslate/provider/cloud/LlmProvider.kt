@@ -47,6 +47,10 @@ abstract class LlmProvider : TranslationProvider {
         else -> null
     }
 
+    /** "https://host/v1/" and "https://host/v1" must build the same URLs. */
+    override fun normalize(config: ProviderConfig): ProviderConfig =
+        config.with(BASE_URL, config[BASE_URL].trim().trimEnd('/'))
+
     @Composable
     override fun ConfigSection(config: ProviderConfig, onChange: (ProviderConfig) -> Unit, ui: ProviderUiContext) =
         LlmConfigFields(config, onChange, ui.apiKey, showBaseUrl = showsBaseUrl)

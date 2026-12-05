@@ -1,24 +1,42 @@
 package app.tapslate.fakes
 
-import app.tapslate.settings.Settings
+import app.tapslate.provider.ProviderConfig
+import app.tapslate.provider.TranslationProvider
+import app.tapslate.settings.AppSettings
 import app.tapslate.settings.SettingsStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 /** In-memory settings; API keys are stored in plain text. */
-class FakeSettingsStore(initial: Settings = Settings()) : SettingsStore {
-    private val state = MutableStateFlow(initial)
+class FakeSettingsStore(
+    initial: AppSettings = AppSettings(),
+    /** Saved config values per provider id. */
+    val configs: MutableMap<String, Map<String, String>> = mutableMapOf(),
+) : SettingsStore {
+    private val app = MutableStateFlow(initial)
+    private val configChanges = MutableStateFlow(0)
     val keys = mutableMapOf<String, String>()
 
-    override val settings: Flow<Settings> = state
-    val current: Settings get() = state.value
+    val current: AppSettings get() = app.value
 
-    override suspend fun save(settings: Settings) {
-        state.value = settings
+    override val appSettings: Flow<AppSettings> = app
+
+    override suspend fun saveAppSettings(settings: AppSettings) {
+        app.value = settings
     }
 
-    override suspend fun saveApiKey(providerId: String, apiKey: String) {
-        keys[providerId] = apiKey
+    override fun providerConfig(provider: TranslationProvider): Flow<ProviderConfig> = configChanges.map {
+        ProviderConfig(provider.defaultConfig.values + configs[provider.id].orEmpty())
+    }
+
+    override suspend fun saveProviderConfig(providerId: String, config: ProviderConfig) {
+        configs[providerId] = configs[providerId].orEmpty() + config.values
+        configChanges.value++
+    }
+
+    override suspend fun saveApiKey(providerId: String, key: String) {
+        keys[providerId] = key
     }
 
     override suspend fun hasApiKey(providerId: String) = providerId in keys

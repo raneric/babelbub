@@ -26,6 +26,9 @@ interface TranslationProvider {
     /** [apiKey] may be null only when [needsApiKey] is false. */
     fun createTranslator(config: ProviderConfig, apiKey: String?): Translator
 
+    /** Clean-up applied before [config] is saved, e.g. dropping a trailing slash from a URL. */
+    fun normalize(config: ProviderConfig): ProviderConfig = config
+
     /**
      * The screen script to switch OCR to after the user changed [old] to [new], or null to
      * leave it. Lets a provider that knows the screen's language pick the OCR model.

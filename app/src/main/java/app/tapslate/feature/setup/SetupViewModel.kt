@@ -9,11 +9,8 @@ import app.tapslate.provider.TranslationProvider
 import app.tapslate.provider.offline.LanguagePackRepository
 import app.tapslate.provider.offline.LanguagePackState
 import app.tapslate.provider.offline.OfflineError
-import app.tapslate.settings.Settings
+import app.tapslate.settings.AppSettings
 import app.tapslate.settings.SettingsStore
-import app.tapslate.settings.configFor
-import app.tapslate.settings.switchedTo
-import app.tapslate.settings.withConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,8 +48,11 @@ class SetupViewModel(
     /** Chip order on screen. */
     val providers: List<TranslationProvider> get() = registry.all
 
-    /** All saved values, edited in memory; written by [save]. */
-    private var draft = Settings()
+    /**
+     * Each provider's config as edited on screen, so switching chips back and forth keeps
+     * unsaved edits for every provider. Starts from what each provider saved.
+     */
+    private val configs = mutableMapOf<String, ProviderConfig>()
 
     private val provider: TranslationProvider get() = registry.byId(ui.value.providerId)
 
@@ -61,16 +61,17 @@ class SetupViewModel(
             running.collect { r -> ui.update { it.copy(running = r) } }
         }
         viewModelScope.launch {
-            val saved = settings.settings.first()
+            val saved = settings.appSettings.first()
+            registry.all.forEach { configs[it.id] = settings.providerConfig(it).first() }
             val provider = registry.byId(saved.providerId)
-            draft = saved.withConfig(provider.id, saved.configFor(provider))
+            val config = configs.getValue(provider.id)
             val hasKey = settings.hasApiKey(provider.id)
-            val requirement = provider.missingRequirement(draft.configFor(provider), hasKey)
+            val requirement = provider.missingRequirement(config, hasKey)
             ui.update {
                 it.copy(
                     loaded = true,
                     providerId = provider.id,
-                    providerConfig = draft.configFor(provider),
+                    providerConfig = config,
                     hasSavedKey = hasKey,
                     screenScript = saved.screenScript,
                     providerRequirement = requirement,
@@ -105,15 +106,14 @@ class SetupViewModel(
 
     fun onOverlayPermissionChanged(granted: Boolean) = ui.update { it.copy(overlayGranted = granted) }
 
-    /** Model and base URL go back to the new provider's defaults and the typed key is forgotten. */
+    /** Shows [id]'s own config (saved, or as edited earlier on screen); the typed key is forgotten. */
     fun onProviderSelected(id: String) {
         if (ui.value.providerId == id) return
         val provider = registry.byId(id)
-        draft = draft.switchedTo(provider)
         ui.update {
             it.copy(
                 providerId = provider.id,
-                providerConfig = draft.configFor(provider),
+                providerConfig = configs[provider.id] ?: provider.defaultConfig,
                 apiKeyInput = "",
             )
         }
@@ -128,7 +128,7 @@ class SetupViewModel(
     fun onConfigChanged(config: ProviderConfig) {
         val provider = provider
         val old = ui.value.providerConfig
-        draft = draft.withConfig(provider.id, config)
+        configs[provider.id] = config
         val script = provider.screenScriptAfterChange(old, config)
         ui.update { it.copy(providerConfig = config, screenScript = script ?: it.screenScript) }
     }
@@ -189,7 +189,8 @@ class SetupViewModel(
     private suspend fun saveAll() {
         val s = ui.value
         val provider = provider
-        settings.save(draft.copy(screenScript = s.screenScript))
+        settings.saveAppSettings(AppSettings(providerId = provider.id, screenScript = s.screenScript))
+        settings.saveProviderConfig(provider.id, provider.normalize(s.providerConfig))
         if (provider.needsApiKey && s.apiKeyInput.isNotBlank()) {
             settings.saveApiKey(provider.id, s.apiKeyInput)
             ui.update { it.copy(apiKeyInput = "", hasSavedKey = true) }

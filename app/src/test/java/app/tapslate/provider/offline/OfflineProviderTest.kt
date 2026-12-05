@@ -3,7 +3,6 @@ package app.tapslate.provider.offline
 import app.tapslate.fakes.FakeLanguagePackRepository
 import app.tapslate.ocr.ScreenScript
 import app.tapslate.provider.Requirement
-import app.tapslate.settings.Settings
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,7 +33,7 @@ class OfflineProviderTest {
 
     @Test
     fun autoDetectSkipsSourceCheck() = runTest {
-        assertNull(provider.missingRequirement(config(Settings.AUTO_DETECT, "fr"), false))
+        assertNull(provider.missingRequirement(config(OfflineProvider.AUTO_DETECT, "fr"), false))
     }
 
     @Test
@@ -45,14 +44,14 @@ class OfflineProviderTest {
 
     @Test
     fun defaultsMatchPreviousSettings() {
-        assertEquals(Settings.AUTO_DETECT, provider.defaultConfig[OfflineProvider.SOURCE])
+        assertEquals(OfflineProvider.AUTO_DETECT, provider.defaultConfig[OfflineProvider.SOURCE])
         assertEquals("en", provider.defaultConfig[OfflineProvider.TARGET])
         assertEquals(true, OfflineProvider.wifiOnly(provider.defaultConfig))
     }
 
     @Test
     fun knownSourceLanguagePicksScreenScript() {
-        val auto = config(Settings.AUTO_DETECT, "en")
+        val auto = config(OfflineProvider.AUTO_DETECT, "en")
         assertEquals(ScreenScript.JAPANESE, provider.screenScriptAfterChange(auto, config("ja", "en")))
         assertNull(provider.screenScriptAfterChange(config("ja", "en"), auto))
         // Changing only the target leaves the script alone.

@@ -37,7 +37,6 @@ import app.tapslate.ocr.TextExtractor
 import app.tapslate.provider.ProviderRegistry
 import app.tapslate.provider.offline.OfflineEngines
 import app.tapslate.settings.SettingsStore
-import app.tapslate.settings.configFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -167,7 +166,7 @@ class OverlayService : LifecycleService() {
                 bubble.alpha = 0.5f
                 checkNotNull(bitmap) { getString(R.string.error_no_frame) }
 
-                val current = settings.settings.first()
+                val current = settings.appSettings.first()
                 val segments = try {
                     TextExtractor.extract(bitmap, current.screenScript)
                 } finally {
@@ -179,7 +178,7 @@ class OverlayService : LifecycleService() {
                 }
 
                 val provider = registry.byId(current.providerId)
-                val config = current.configFor(provider)
+                val config = settings.providerConfig(provider).first()
                 val key = if (provider.needsApiKey) {
                     checkNotNull(settings.apiKey(provider.id)) { getString(R.string.error_no_key) }
                 } else {

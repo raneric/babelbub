@@ -13,7 +13,7 @@ import javax.crypto.spec.GCMParameterSpec
  * Encrypts API keys with an AES-256-GCM key that lives in the Android Keystore
  * and never leaves the device. Only the encrypted blob is written to disk.
  */
-object KeyVault {
+object KeyVault : KeyCipher {
     private const val KEYSTORE = "AndroidKeyStore"
     private const val ALIAS = "tapslate_api_keys"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -38,14 +38,14 @@ object KeyVault {
             .generateKey()
     }
 
-    fun encrypt(plain: String): String {
+    override fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.iv + cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
         return Base64.encodeToString(encrypted, Base64.NO_WRAP)
     }
 
-    fun decrypt(blob: String): String {
+    override fun decrypt(blob: String): String {
         val bytes = Base64.decode(blob, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(

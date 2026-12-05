@@ -1,13 +1,23 @@
 package app.tapslate.settings
 
+import app.tapslate.provider.ProviderConfig
+import app.tapslate.provider.TranslationProvider
 import kotlinx.coroutines.flow.Flow
 
-/** Saved settings and encrypted API keys. An interface so screens can be tested with a fake. */
+/**
+ * Saved settings and encrypted API keys. Knows no provider in particular: adding a
+ * provider needs no change here. An interface so screens can be tested with a fake.
+ */
 interface SettingsStore {
-    val settings: Flow<Settings>
-    suspend fun save(settings: Settings)
-    suspend fun saveApiKey(providerId: String, apiKey: String)
+    val appSettings: Flow<AppSettings>
+    suspend fun saveAppSettings(settings: AppSettings)
+
+    /** [provider]'s saved config; each unsaved key falls back to [TranslationProvider.defaultConfig]. */
+    fun providerConfig(provider: TranslationProvider): Flow<ProviderConfig>
+    suspend fun saveProviderConfig(providerId: String, config: ProviderConfig)
+
     suspend fun hasApiKey(providerId: String): Boolean
     suspend fun apiKey(providerId: String): String?
+    suspend fun saveApiKey(providerId: String, key: String)
     suspend fun clearApiKey(providerId: String)
 }
