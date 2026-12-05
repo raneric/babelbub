@@ -34,6 +34,7 @@ import app.tapslate.R
 import app.tapslate.capture.ScreenCapturer
 import app.tapslate.ocr.TextExtractor
 import app.tapslate.settings.SettingsRepository
+import app.tapslate.translate.OfflineEngines
 import app.tapslate.translate.TranslatorFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,8 @@ import kotlin.math.abs
 
 /**
  * Keeps the floating bubble on screen and owns the screen-capture session.
- * Tap the bubble → capture → on-device OCR → user's AI provider → draw translations.
+ * Tap the bubble → capture → on-device OCR → user's AI provider (or on-device ML Kit
+ * translation in offline mode) → draw translations.
  */
 class OverlayService : LifecycleService() {
 
@@ -136,6 +138,7 @@ class OverlayService : LifecycleService() {
         capturer = null
         projection?.stop()
         projection = null
+        OfflineEngines.closeAll()
         _running.value = false
         super.onDestroy()
     }
@@ -169,8 +172,11 @@ class OverlayService : LifecycleService() {
                 }
 
                 val current = settings.settings.first()
-                val key = settings.apiKey(current.provider)
-                checkNotNull(key) { getString(R.string.error_no_key) }
+                val key = if (current.provider.requiresApiKey) {
+                    checkNotNull(settings.apiKey(current.provider)) { getString(R.string.error_no_key) }
+                } else {
+                    null
+                }
 
                 val translations = TranslatorFactory.create(current, key)
                     .translate(segments, current.targetLanguage)

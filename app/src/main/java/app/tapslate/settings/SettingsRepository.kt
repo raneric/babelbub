@@ -1,6 +1,7 @@
 package app.tapslate.settings
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -18,6 +19,9 @@ class SettingsRepository(context: Context) {
         val MODEL = stringPreferencesKey("model")
         val BASE_URL = stringPreferencesKey("base_url")
         val TARGET_LANGUAGE = stringPreferencesKey("target_language")
+        val OFFLINE_SOURCE = stringPreferencesKey("offline_source_language")
+        val OFFLINE_TARGET = stringPreferencesKey("offline_target_language")
+        val OFFLINE_WIFI_ONLY = booleanPreferencesKey("offline_wifi_only")
         fun apiKey(provider: Provider) = stringPreferencesKey("api_key_${provider.name}")
     }
 
@@ -30,6 +34,9 @@ class SettingsRepository(context: Context) {
             model = prefs[Keys.MODEL] ?: provider.defaultModel,
             baseUrl = prefs[Keys.BASE_URL] ?: provider.defaultBaseUrl,
             targetLanguage = prefs[Keys.TARGET_LANGUAGE] ?: "English",
+            offlineSourceLanguage = prefs[Keys.OFFLINE_SOURCE] ?: Settings.AUTO_DETECT,
+            offlineTargetLanguage = prefs[Keys.OFFLINE_TARGET] ?: "en",
+            offlineWifiOnly = prefs[Keys.OFFLINE_WIFI_ONLY] ?: true,
         )
     }
 
@@ -39,6 +46,9 @@ class SettingsRepository(context: Context) {
             prefs[Keys.MODEL] = settings.model.trim()
             prefs[Keys.BASE_URL] = settings.baseUrl.trim().trimEnd('/')
             prefs[Keys.TARGET_LANGUAGE] = settings.targetLanguage.trim()
+            prefs[Keys.OFFLINE_SOURCE] = settings.offlineSourceLanguage
+            prefs[Keys.OFFLINE_TARGET] = settings.offlineTargetLanguage
+            prefs[Keys.OFFLINE_WIFI_ONLY] = settings.offlineWifiOnly
         }
     }
 

@@ -59,6 +59,11 @@ dependencies {
     implementation(libs.okhttp)
     // Bundled model: runs fully on-device, no download, no network.
     implementation(libs.mlkit.text.recognition)
+    // Offline mode: on-device translation. Language packs (~30 MB each) are downloaded
+    // once from Google on request, then translation runs with no network.
+    implementation(libs.mlkit.translate)
+    // Bundled model, used to auto-detect the source language in offline mode.
+    implementation(libs.mlkit.language.id)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

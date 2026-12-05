@@ -16,10 +16,12 @@ interface Translator {
 }
 
 object TranslatorFactory {
-    fun create(settings: Settings, apiKey: String): Translator = when (settings.provider) {
-        Provider.GEMINI -> GeminiTranslator(settings.baseUrl, settings.model, apiKey)
-        Provider.OPENAI_COMPATIBLE -> OpenAiCompatibleTranslator(settings.baseUrl, settings.model, apiKey)
-        Provider.ANTHROPIC -> AnthropicTranslator(settings.baseUrl, settings.model, apiKey)
+    /** [apiKey] may be null only for providers that don't need one (offline). */
+    fun create(settings: Settings, apiKey: String?): Translator = when (settings.provider) {
+        Provider.GEMINI -> GeminiTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
+        Provider.OPENAI_COMPATIBLE -> OpenAiCompatibleTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
+        Provider.ANTHROPIC -> AnthropicTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
+        Provider.OFFLINE -> OfflineTranslator(settings.offlineSourceLanguage, settings.offlineTargetLanguage)
     }
 }
 
