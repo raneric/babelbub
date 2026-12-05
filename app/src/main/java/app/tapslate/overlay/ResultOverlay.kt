@@ -3,8 +3,13 @@ package app.tapslate.overlay
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.annotation.RequiresApi
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
@@ -12,18 +17,25 @@ import app.tapslate.translate.TextSegment
 
 /**
  * Full-screen, see-through layer that draws each translation on top of the
- * text it replaces. Tap anywhere to close it.
+ * text it replaces. Tap anywhere or press Back to close it.
+ *
+ * Its window must be focusable (see [fullScreenOverlayParams]) to receive Back.
  */
 class ResultOverlay(
     context: Context,
     segments: List<TextSegment>,
     translations: Map<Int, String>,
-    onDismiss: () -> Unit,
+    private val onDismiss: () -> Unit,
 ) : FrameLayout(context) {
+
+    /** Android 13+: with targetSdk 36, Back arrives here instead of as KEYCODE_BACK on Android 16+. */
+    private val backCallback: Any? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OnBackInvokedCallback { onDismiss() } else null
 
     init {
         setBackgroundColor(Color.argb(40, 0, 0, 0))
         setOnClickListener { onDismiss() }
+        isFocusableInTouchMode = true
 
         val radius = dp(6f)
         val pad = dp(2f).toInt()
@@ -54,6 +66,39 @@ class ResultOverlay(
             }
             addView(label, params)
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        requestFocus()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerBack()
+    }
+
+    override fun onDetachedFromWindow() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) unregisterBack()
+        super.onDetachedFromWindow()
+    }
+
+    /** Older Android versions, and Android 13–15 without predictive back, send Back as a key event. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onDismiss()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun registerBack() {
+        findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(
+            OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            backCallback as OnBackInvokedCallback,
+        )
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun unregisterBack() {
+        findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(backCallback as OnBackInvokedCallback)
     }
 
     private fun dp(value: Float) =

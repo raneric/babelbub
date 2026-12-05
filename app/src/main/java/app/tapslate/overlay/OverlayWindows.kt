@@ -23,12 +23,17 @@ internal fun overlayParams(width: Int, height: Int) = WindowManager.LayoutParams
     }
 }
 
-/** Full-screen overlay that may draw under the system bars: the translations. */
+/**
+ * Full-screen overlay that may draw under the system bars: the translations.
+ * Focusable (unlike the bubble) so Back reaches it and closes it instead of navigating
+ * the app underneath, which would leave translations floating over a different screen.
+ */
 internal fun fullScreenOverlayParams() = overlayParams(
     WindowManager.LayoutParams.MATCH_PARENT,
     WindowManager.LayoutParams.MATCH_PARENT,
 ).apply {
-    flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+    flags = (flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()) or
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 }
 
 /** Real screen size in pixels, including system bars. */
