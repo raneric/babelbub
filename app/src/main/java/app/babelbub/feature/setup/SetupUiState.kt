@@ -22,6 +22,7 @@ data class SetupUiState(
     /** What the selected provider still needs; computed by the ViewModel. */
     val providerRequirement: Requirement? = null,
     val savedMessageVisible: Boolean = false,
+    val cacheClearedMessageVisible: Boolean = false,
 ) {
     /** Why Start is disabled, or null when it is allowed. */
     val startBlocker: StartBlocker?

@@ -20,6 +20,8 @@ class FakeProvider(
     override val label = "Fake"
     override val defaultConfig = ProviderConfig(mapOf("model" to "fake-1"))
     val createdWith = mutableListOf<Pair<ProviderConfig, String?>>()
+    /** The texts of each batch actually sent to a translator. */
+    val translated = mutableListOf<List<String>>()
 
     override suspend fun missingRequirement(config: ProviderConfig, hasApiKey: Boolean): Requirement? = when {
         requiresApiKey(config) && !hasApiKey -> Requirement.ApiKey
@@ -31,7 +33,10 @@ class FakeProvider(
 
     override fun createTranslator(config: ProviderConfig, apiKey: String?): Translator {
         createdWith += config to apiKey
-        return Translator { segments -> segments.associate { it.id to "[${it.id}] ${it.text}" } }
+        return Translator { segments ->
+            translated += segments.map { it.text }
+            segments.associate { it.id to "[${it.id}] ${it.text}" }
+        }
     }
 
     @Composable

@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +61,7 @@ fun SetupRoute(
         onSave = viewModel::save,
         onStart = { viewModel.saveThen(onStart) },
         onStop = onStop,
+        onClearCache = viewModel::clearCache,
     )
 }
 
@@ -76,6 +78,7 @@ fun SetupScreen(
     onSave: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    onClearCache: () -> Unit,
 ) {
     Scaffold { padding ->
         Column(
@@ -112,6 +115,12 @@ fun SetupScreen(
                 onStart = onStart,
                 onStop = onStop,
             )
+
+            Text(stringResource(R.string.clear_cache_body), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = onClearCache) { Text(stringResource(R.string.clear_cache)) }
+            if (state.cacheClearedMessageVisible) {
+                Text(stringResource(R.string.cache_cleared), color = MaterialTheme.colorScheme.primary)
+            }
 
             Text(stringResource(R.string.privacy_note), style = MaterialTheme.typography.bodySmall)
         }
@@ -151,6 +160,7 @@ private fun PreviewScreen(state: SetupUiState) {
             onSave = {},
             onStart = {},
             onStop = {},
+            onClearCache = {},
         )
     }
 }

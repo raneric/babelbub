@@ -43,6 +43,9 @@
     <string name="start_hint_model">Enter a model name first.</string>
     <string name="start_hint_target_language">Enter a language to translate into first.</string>
     <string name="offline_packs_check_failed">Couldn\'t check which language packs are on this phone. Offline mode needs Google Play services. (%1$s)</string>
+    <string name="clear_cache">Clear translation cache</string>
+    <string name="clear_cache_body">Screens you translated recently are remembered in memory, so tapping them again is instant and costs no API call. Clear it to get fresh translations.</string>
+    <string name="cache_cleared">Cache cleared</string>
     <string name="privacy_note">No Babelbub server: text is read on your phone and sent straight to the provider you chose, under your own account.</string>
 
     <string name="bubble_description">Translate this screen</string>

@@ -18,6 +18,7 @@ val SetupViewModelFactory: ViewModelProvider.Factory = viewModelFactory {
             registry = app.container.providerRegistry,
             packs = app.container.languagePacks,
             running = OverlayService.running,
+            clearTranslationCache = app.container.translationCache::clear,
         )
     }
 }
