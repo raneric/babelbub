@@ -94,7 +94,7 @@ In `MainScreen.kt`:
 - Delete `providerReady`, `missingPack` and the old `startHint` `when`.
 
 ### 1.4 Tests
-Add `app/src/test/java/app/tapslate/feature/setup/StartReadinessTest.kt` covering:
+Add `app/src/test/java/app/babelbub/feature/setup/StartReadinessTest.kt` covering:
 - not loaded → `Loading`; overlay missing wins over everything else;
 - offline: target pack missing; source pack missing; auto-detect source skips the source check; all present → `null`;
 - cloud: saved key OR typed key satisfies `ApiKey`; blank model; blank target language; all set → `null`.
