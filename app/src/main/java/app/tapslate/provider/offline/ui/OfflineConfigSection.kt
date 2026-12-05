@@ -1,4 +1,4 @@
-package app.tapslate.ui
+package app.tapslate.provider.offline.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,25 +26,32 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tapslate.R
-import app.tapslate.settings.Settings
-import app.tapslate.translate.OfflineLanguage
-import app.tapslate.translate.OfflineModels
+import app.tapslate.provider.ProviderConfig
+import app.tapslate.provider.offline.LanguagePackUi
+import app.tapslate.provider.offline.OfflineError
+import app.tapslate.provider.offline.OfflineLanguage
+import app.tapslate.provider.offline.OfflineModels
+import app.tapslate.provider.offline.OfflineProvider
 
 /** Offline-mode settings: languages and the ML Kit language packs on the phone. */
 @Composable
-fun OfflineSection(
-    sourceLanguage: String,
-    onSourceLanguage: (String) -> Unit,
-    targetLanguage: String,
-    onTargetLanguage: (String) -> Unit,
-    wifiOnly: Boolean,
-    onWifiOnly: (Boolean) -> Unit,
-    downloaded: Set<String>,
-    downloading: Set<String>,
-    error: String?,
-    onDownload: (String) -> Unit,
-    onDelete: (String) -> Unit,
+fun OfflineConfigSection(
+    config: ProviderConfig,
+    onChange: (ProviderConfig) -> Unit,
+    packs: LanguagePackUi,
 ) {
+    val sourceLanguage = config[OfflineProvider.SOURCE]
+    val targetLanguage = config[OfflineProvider.TARGET]
+    val wifiOnly = OfflineProvider.wifiOnly(config)
+    val onSourceLanguage = { code: String -> onChange(config.with(OfflineProvider.SOURCE, code)) }
+    val onTargetLanguage = { code: String -> onChange(config.with(OfflineProvider.TARGET, code)) }
+    val onWifiOnly = { on: Boolean -> onChange(config.with(OfflineProvider.WIFI_ONLY, on.toString())) }
+    val onDownload = { code: String -> packs.onDownload(code, wifiOnly) }
+    val onDelete = packs.onDelete
+    val downloaded = packs.state.downloaded
+    val downloading = packs.state.downloading
+    val error = packs.state.error
+
     val languages = OfflineModels.languages
     val autoDetect = stringResource(R.string.offline_auto_detect)
 
@@ -53,9 +60,9 @@ fun OfflineSection(
 
         LanguagePicker(
             label = stringResource(R.string.offline_source),
-            selectedName = if (sourceLanguage == Settings.AUTO_DETECT) autoDetect
+            selectedName = if (sourceLanguage == OfflineProvider.AUTO_DETECT) autoDetect
             else OfflineModels.displayName(sourceLanguage),
-            options = listOf(OfflineLanguage(Settings.AUTO_DETECT, autoDetect)) + languages,
+            options = listOf(OfflineLanguage(OfflineProvider.AUTO_DETECT, autoDetect)) + languages,
             onSelect = onSourceLanguage,
         )
         LanguagePicker(
@@ -70,7 +77,7 @@ fun OfflineSection(
 
         // Packs the current settings need but that aren't on the phone yet.
         val needed = listOfNotNull(
-            sourceLanguage.takeUnless { it == Settings.AUTO_DETECT },
+            sourceLanguage.takeUnless { it == OfflineProvider.AUTO_DETECT },
             targetLanguage,
         ).distinct().filter { it !in downloaded && it !in downloading }
         needed.forEach { code ->
@@ -117,11 +124,19 @@ fun OfflineSection(
         }
         Text(stringResource(R.string.offline_pack_size), style = MaterialTheme.typography.bodySmall)
 
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        error?.message()?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
 private const val ENGLISH = "en"
+
+@Composable
+private fun OfflineError.message(): String = when (this) {
+    is OfflineError.PacksCheckFailed -> stringResource(R.string.offline_packs_check_failed, detail)
+    is OfflineError.DownloadFailed ->
+        stringResource(R.string.offline_download_failed, OfflineModels.displayName(code), detail)
+    is OfflineError.Other -> detail
+}
 
 /** A button that opens a scrollable list of languages. Avoids the still-shifting ExposedDropdownMenu API. */
 @Composable

@@ -11,15 +11,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.mutableStateOf
+import androidx.activity.viewModels
+import app.tapslate.feature.setup.SetupViewModel
+import app.tapslate.feature.setup.SetupViewModelFactory
+import app.tapslate.feature.setup.ui.SetupRoute
 import app.tapslate.overlay.OverlayService
-import app.tapslate.settings.SettingsRepository
-import app.tapslate.ui.MainScreen
 import app.tapslate.ui.theme.TapslateTheme
 
 class MainActivity : ComponentActivity() {
 
-    private val overlayGranted = mutableStateOf(false)
+    private val viewModel: SetupViewModel by viewModels { SetupViewModelFactory }
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -36,7 +37,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val repository = SettingsRepository(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -44,9 +44,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TapslateTheme {
-                MainScreen(
-                    repository = repository,
-                    overlayGranted = overlayGranted.value,
+                SetupRoute(
+                    viewModel = viewModel,
                     onGrantOverlay = ::openOverlaySettings,
                     onStart = ::requestScreenCapture,
                     onStop = { OverlayService.stop(this) },
@@ -57,7 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        overlayGranted.value = AndroidSettings.canDrawOverlays(this)
+        viewModel.onOverlayPermissionChanged(AndroidSettings.canDrawOverlays(this))
     }
 
     private fun openOverlaySettings() {

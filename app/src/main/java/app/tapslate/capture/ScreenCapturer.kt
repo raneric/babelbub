@@ -19,7 +19,7 @@ class ScreenCapturer(
     private val width: Int,
     private val height: Int,
     private val densityDpi: Int,
-) {
+) : FrameSource {
     private val thread = HandlerThread("tapslate-capture").apply { start() }
     private val handler = Handler(thread.looper)
     private val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
@@ -52,8 +52,7 @@ class ScreenCapturer(
         )
     }
 
-    /** A copy of the newest frame, or null if nothing has been drawn yet. */
-    fun latestBitmap(): Bitmap? = synchronized(lock) { latest?.toBitmap() }
+    override suspend fun latestBitmap(): Bitmap? = synchronized(lock) { latest?.toBitmap() }
 
     fun stop() {
         virtualDisplay?.release()

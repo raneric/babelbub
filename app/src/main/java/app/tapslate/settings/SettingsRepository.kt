@@ -1,75 +1,80 @@
 package app.tapslate.settings
 
 import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.tapslate.ocr.ScreenScript
+import app.tapslate.provider.ProviderConfig
+import app.tapslate.provider.TranslationProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.dataStore by preferencesDataStore(name = "settings")
+/** The app's settings file. Old flat settings are migrated the first time it's read. */
+val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    produceMigrations = { listOf(FlatSettingsMigration) },
+)
 
-class SettingsRepository(context: Context) {
-    private val store = context.applicationContext.dataStore
+/**
+ * [SettingsStore] backed by DataStore. Each provider's config is stored under
+ * `provider.<id>.<key>`; API keys are encrypted with [cipher].
+ */
+class SettingsRepository(
+    private val store: DataStore<Preferences>,
+    private val cipher: KeyCipher = KeyVault,
+) : SettingsStore {
 
-    private object Keys {
-        val PROVIDER = stringPreferencesKey("provider")
-        val MODEL = stringPreferencesKey("model")
-        val BASE_URL = stringPreferencesKey("base_url")
-        val TARGET_LANGUAGE = stringPreferencesKey("target_language")
-        val OFFLINE_SOURCE = stringPreferencesKey("offline_source_language")
-        val OFFLINE_TARGET = stringPreferencesKey("offline_target_language")
-        val OFFLINE_WIFI_ONLY = booleanPreferencesKey("offline_wifi_only")
-        val SCREEN_SCRIPT = stringPreferencesKey("screen_script")
-        fun apiKey(provider: Provider) = stringPreferencesKey("api_key_${provider.name}")
-    }
-
-    val settings: Flow<Settings> = store.data.map { prefs ->
-        val provider = prefs[Keys.PROVIDER]
-            ?.let { runCatching { Provider.valueOf(it) }.getOrNull() }
-            ?: Provider.GEMINI
-        Settings(
-            provider = provider,
-            model = prefs[Keys.MODEL] ?: provider.defaultModel,
-            baseUrl = prefs[Keys.BASE_URL] ?: provider.defaultBaseUrl,
-            targetLanguage = prefs[Keys.TARGET_LANGUAGE] ?: "English",
-            offlineSourceLanguage = prefs[Keys.OFFLINE_SOURCE] ?: Settings.AUTO_DETECT,
-            offlineTargetLanguage = prefs[Keys.OFFLINE_TARGET] ?: "en",
-            offlineWifiOnly = prefs[Keys.OFFLINE_WIFI_ONLY] ?: true,
-            screenScript = prefs[Keys.SCREEN_SCRIPT]
+    override val appSettings: Flow<AppSettings> = store.data.map { prefs ->
+        AppSettings(
+            providerId = prefs[SettingsKeys.PROVIDER].orEmpty(),
+            screenScript = prefs[SettingsKeys.SCREEN_SCRIPT]
                 ?.let { runCatching { ScreenScript.valueOf(it) }.getOrNull() }
                 ?: ScreenScript.LATIN,
         )
     }
 
-    suspend fun save(settings: Settings) {
+    override suspend fun saveAppSettings(settings: AppSettings) {
         store.edit { prefs ->
-            prefs[Keys.PROVIDER] = settings.provider.name
-            prefs[Keys.MODEL] = settings.model.trim()
-            prefs[Keys.BASE_URL] = settings.baseUrl.trim().trimEnd('/')
-            prefs[Keys.TARGET_LANGUAGE] = settings.targetLanguage.trim()
-            prefs[Keys.OFFLINE_SOURCE] = settings.offlineSourceLanguage
-            prefs[Keys.OFFLINE_TARGET] = settings.offlineTargetLanguage
-            prefs[Keys.OFFLINE_WIFI_ONLY] = settings.offlineWifiOnly
-            prefs[Keys.SCREEN_SCRIPT] = settings.screenScript.name
+            prefs[SettingsKeys.PROVIDER] = settings.providerId
+            prefs[SettingsKeys.SCREEN_SCRIPT] = settings.screenScript.name
+            // Written settings are in the current layout: never migrate them.
+            prefs[SettingsKeys.VERSION] = SettingsKeys.CURRENT_VERSION
         }
     }
 
-    suspend fun saveApiKey(provider: Provider, apiKey: String) {
-        store.edit { it[Keys.apiKey(provider)] = KeyVault.encrypt(apiKey.trim()) }
+    override fun providerConfig(provider: TranslationProvider): Flow<ProviderConfig> = store.data.map { prefs ->
+        val prefix = SettingsKeys.providerPrefix(provider.id)
+        val saved = prefs.asMap()
+            .filterKeys { it.name.startsWith(prefix) }
+            .mapNotNull { (key, value) -> (value as? String)?.let { key.name.removePrefix(prefix) to it } }
+        ProviderConfig(provider.defaultConfig.values + saved)
     }
 
-    suspend fun hasApiKey(provider: Provider): Boolean =
-        store.data.first()[Keys.apiKey(provider)] != null
-
-    suspend fun apiKey(provider: Provider): String? {
-        val blob = store.data.first()[Keys.apiKey(provider)] ?: return null
-        return runCatching { KeyVault.decrypt(blob) }.getOrNull()
+    /** Values are trimmed; provider-specific clean-up is done by the provider's `normalize`. */
+    override suspend fun saveProviderConfig(providerId: String, config: ProviderConfig) {
+        store.edit { prefs ->
+            config.values.forEach { (key, value) ->
+                prefs[SettingsKeys.providerValue(providerId, key)] = value.trim()
+            }
+        }
     }
 
-    suspend fun clearApiKey(provider: Provider) {
-        store.edit { it.remove(Keys.apiKey(provider)) }
+    override suspend fun saveApiKey(providerId: String, key: String) {
+        store.edit { it[SettingsKeys.apiKey(providerId)] = cipher.encrypt(key.trim()) }
+    }
+
+    override suspend fun hasApiKey(providerId: String): Boolean =
+        store.data.first()[SettingsKeys.apiKey(providerId)] != null
+
+    override suspend fun apiKey(providerId: String): String? {
+        val blob = store.data.first()[SettingsKeys.apiKey(providerId)] ?: return null
+        return runCatching { cipher.decrypt(blob) }.getOrNull()
+    }
+
+    override suspend fun clearApiKey(providerId: String) {
+        store.edit { it.remove(SettingsKeys.apiKey(providerId)) }
     }
 }
