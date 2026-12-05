@@ -19,7 +19,7 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import app.tapslate.R
-import app.tapslate.TapslateApp
+import app.tapslate.BabelbubApp
 import app.tapslate.capture.ScreenCapturer
 import app.tapslate.core.AppContainer
 import app.tapslate.feature.tile.BubbleTileService
@@ -85,7 +85,7 @@ class OverlayService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
-        container = (application as TapslateApp).container
+        container = (application as BabelbubApp).container
         translate = container.translateScreen
         windowManager = getSystemService(WindowManager::class.java)
         bubble = BubbleController(this, windowManager, onTap = { translateScreen() })

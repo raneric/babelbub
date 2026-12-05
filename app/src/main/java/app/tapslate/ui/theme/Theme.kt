@@ -17,7 +17,7 @@ private val LightColors = lightColorScheme(primary = Brand)
 private val DarkColors = darkColorScheme(primary = Color(0xFFA5B4FC))
 
 @Composable
-fun TapslateTheme(content: @Composable () -> Unit) {
+fun BabelbubTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val colors = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {

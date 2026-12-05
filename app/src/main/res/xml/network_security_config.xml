@@ -4,7 +4,7 @@
     the same Wi-Fi or tailnet), usually reached by IP address. This file can't express IP ranges
     such as 192.168.0.0/16, so cleartext is allowed here and restricted in code instead:
     JsonHttp refuses http:// unless LocalNetwork says the host is local, and the setup screen
-    blocks Start for such a URL. Tapslate makes no other http requests of its own.
+    blocks Start for such a URL. Babelbub makes no other http requests of its own.
 -->
 <network-security-config xmlns:tools="http://schemas.android.com/tools">
     <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">

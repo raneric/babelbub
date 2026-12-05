@@ -90,7 +90,7 @@ private fun translateScreen() {
     }
 }
 ```
-Dependencies come from `(application as TapslateApp).container`. In `onDestroy`, close the
+Dependencies come from `(application as BabelbubApp).container`. In `onDestroy`, close the
 recognizer and offline engines as today.
 
 ### 5.5 Tests

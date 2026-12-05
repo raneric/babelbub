@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Tapslate"
+rootProject.name = "Babelbub"
 include(":app")

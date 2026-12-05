@@ -16,7 +16,7 @@ import app.tapslate.feature.setup.SetupViewModel
 import app.tapslate.feature.setup.SetupViewModelFactory
 import app.tapslate.feature.setup.ui.SetupRoute
 import app.tapslate.overlay.OverlayService
-import app.tapslate.ui.theme.TapslateTheme
+import app.tapslate.ui.theme.BabelbubTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            TapslateTheme {
+            BabelbubTheme {
                 SetupRoute(
                     viewModel = viewModel,
                     onGrantOverlay = ::openOverlaySettings,

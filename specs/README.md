@@ -1,6 +1,6 @@
-# Tapslate refactoring specs
+# Babelbub refactoring specs
 
-A step-by-step plan to restructure Tapslate around SOLID (mainly SRP and OCP) and DRY,
+A step-by-step plan to restructure Babelbub around SOLID (mainly SRP and OCP) and DRY,
 using a feature-based package layout. Implement the steps **in order, one at a time**.
 Each step must build, pass tests and keep the app behaving the same before the next starts.
 
@@ -45,7 +45,7 @@ ui/theme/Theme.kt
 
 ```
 app.tapslate/
-├── TapslateApp.kt               Application; creates AppContainer
+├── BabelbubApp.kt               Application; creates AppContainer
 ├── MainActivity.kt
 ├── core/
 │   ├── AppContainer.kt          manual DI

@@ -12,7 +12,7 @@ and can't be unit-tested.
 ## Target
 
 ```
-TapslateApp.kt                       Application subclass, owns AppContainer
+BabelbubApp.kt                       Application subclass, owns AppContainer
 core/AppContainer.kt                 manual DI
 feature/setup/
 ├── SetupUiState.kt
@@ -39,12 +39,12 @@ class AppContainer(context: Context) {
     val languagePacks: LanguagePackRepository = MlKitLanguagePackRepository()
 }
 
-class TapslateApp : Application() {
+class BabelbubApp : Application() {
     lateinit var container: AppContainer private set
     override fun onCreate() { super.onCreate(); container = AppContainer(this) }
 }
 ```
-- Register `android:name=".TapslateApp"` in `AndroidManifest.xml`.
+- Register `android:name=".BabelbubApp"` in `AndroidManifest.xml`.
 - `MainActivity` and `OverlayService` get `SettingsRepository` from the container instead
   of constructing their own (check both; keep a single instance app-wide).
 - Remove the temporary shared `LanguagePackRepository` instance from step 1.
@@ -89,7 +89,7 @@ small sealed type, e.g. `OfflineError.PacksCheckFailed(detail)`,
 ### 2.3 SetupViewModel
 - Constructor: `SettingsRepository`, `LanguagePackRepository`, `runningFlow: StateFlow<Boolean>`
   (pass `OverlayService.running`). Provide a `ViewModelProvider.Factory` (or
-  `viewModelFactory { initializer { ... } }`) that reads from `TapslateApp.container`.
+  `viewModelFactory { initializer { ... } }`) that reads from `BabelbubApp.container`.
 - Exposes `val state: StateFlow<SetupUiState>`.
 - `init`: load settings + `hasApiKey` once (replaces the first `LaunchedEffect`).
 - Intents (public functions), each mirroring current behaviour:
@@ -115,7 +115,7 @@ small sealed type, e.g. `OfflineError.PacksCheckFailed(detail)`,
 - Add `@Preview`s for `SetupScreen` with a few states (fresh install, offline missing pack, ready).
 
 ### 2.5 MainActivity
-- `setContent { TapslateTheme { SetupRoute(...) } }`.
+- `setContent { BabelbubTheme { SetupRoute(...) } }`.
 - In `onResume`, call `viewModel.onOverlayPermissionChanged(Settings.canDrawOverlays(this))`
   instead of holding its own `mutableStateOf`.
 
@@ -144,7 +144,7 @@ Provider plugin interface (step 3). Per-provider storage (step 4).
 ```
 Move setup screen state into SetupViewModel and split UI into cards
 
-- Add TapslateApp + AppContainer (manual DI) and share one SettingsRepository
+- Add BabelbubApp + AppContainer (manual DI) and share one SettingsRepository
 - SetupViewModel owns settings loading/saving, API key, pack download/delete
   and exposes SetupUiState; errors are typed, mapped to strings in the UI
 - Replace MainScreen with stateless SetupScreen built from PermissionCard,

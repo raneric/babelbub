@@ -43,7 +43,7 @@ class BubbleController(
             setPadding(pad, pad, pad, pad)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(ContextCompat.getColor(context, R.color.tapslate_primary))
+                setColor(ContextCompat.getColor(context, R.color.babelbub_primary))
             }
             elevation = 8f
             contentDescription = context.getString(R.string.bubble_description)

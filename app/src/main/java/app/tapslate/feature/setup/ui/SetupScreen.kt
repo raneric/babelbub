@@ -35,7 +35,7 @@ import app.tapslate.provider.offline.LanguagePackState
 import app.tapslate.provider.offline.LanguagePackUi
 import app.tapslate.provider.offline.OfflineEngines
 import app.tapslate.provider.offline.OfflineProvider
-import app.tapslate.ui.theme.TapslateTheme
+import app.tapslate.ui.theme.BabelbubTheme
 
 /** Connects [SetupScreen] to its [SetupViewModel]. */
 @Composable
@@ -136,7 +136,7 @@ private val previewProviders: List<TranslationProvider> = listOf(
 
 @Composable
 private fun PreviewScreen(state: SetupUiState) {
-    TapslateTheme {
+    BabelbubTheme {
         SetupScreen(
             state = state,
             providers = previewProviders,
