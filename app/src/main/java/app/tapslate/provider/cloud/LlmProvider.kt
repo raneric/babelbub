@@ -2,6 +2,7 @@ package app.tapslate.provider.cloud
 
 import androidx.compose.runtime.Composable
 import app.tapslate.core.http.JsonHttp
+import app.tapslate.core.http.LocalNetwork
 import app.tapslate.provider.ProviderConfig
 import app.tapslate.provider.ProviderUiContext
 import app.tapslate.provider.Requirement
@@ -41,7 +42,8 @@ abstract class LlmProvider : TranslationProvider {
         }
 
     override suspend fun missingRequirement(config: ProviderConfig, hasApiKey: Boolean): Requirement? = when {
-        !hasApiKey -> Requirement.ApiKey
+        !LocalNetwork.isAllowedUrl(url(normalize(config))) -> Requirement.BaseUrl
+        !hasApiKey && requiresApiKey(config) -> Requirement.ApiKey
         config[MODEL].isBlank() -> Requirement.Model
         config[TARGET_LANGUAGE].isBlank() -> Requirement.TargetLanguage
         else -> null
@@ -53,7 +55,13 @@ abstract class LlmProvider : TranslationProvider {
 
     @Composable
     override fun ConfigSection(config: ProviderConfig, onChange: (ProviderConfig) -> Unit, ui: ProviderUiContext) =
-        LlmConfigFields(config, onChange, ui.apiKey, showBaseUrl = showsBaseUrl)
+        LlmConfigFields(
+            config,
+            onChange,
+            ui.apiKey,
+            showBaseUrl = showsBaseUrl,
+            apiKeyOptional = !requiresApiKey(normalize(config)),
+        )
 
     /** Default config shared by every AI provider; [TARGET_LANGUAGE] starts as English. */
     protected fun config(model: String, baseUrl: String) = ProviderConfig(

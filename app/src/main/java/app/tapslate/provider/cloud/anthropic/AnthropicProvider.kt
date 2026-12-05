@@ -2,12 +2,13 @@ package app.tapslate.provider.cloud.anthropic
 
 import app.tapslate.provider.ProviderConfig
 import app.tapslate.provider.cloud.LlmProvider
+import app.tapslate.provider.cloud.asArray
+import app.tapslate.provider.cloud.asObject
+import app.tapslate.provider.cloud.asString
+import app.tapslate.provider.cloud.noTextError
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -38,7 +39,9 @@ class AnthropicProvider : LlmProvider() {
 
     /** The first text block; other block types (e.g. thinking) are skipped. */
     override fun extractText(response: JsonObject): String =
-        response["content"]!!.jsonArray
-            .first { it.jsonObject["type"]?.jsonPrimitive?.content == "text" }
-            .jsonObject["text"]!!.jsonPrimitive.content
+        response["content"].asArray()
+            ?.mapNotNull { it.asObject() }
+            ?.firstOrNull { it["type"].asString() == "text" }
+            ?.get("text").asString()
+            ?: throw noTextError(response["stop_reason"].asString()?.let { "stop reason: $it" })
 }

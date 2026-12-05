@@ -14,8 +14,15 @@ interface TranslationProvider {
     /** Stable id persisted in settings. Must equal the old enum name (GEMINI, OPENAI_COMPATIBLE, ANTHROPIC, OFFLINE). */
     val id: String
     val label: String
+    /** Whether the provider takes an API key at all (shows the field, saves what is typed). */
     val needsApiKey: Boolean
     val defaultConfig: ProviderConfig
+
+    /**
+     * Whether [config] can't work without a key. Defaults to [needsApiKey]; a provider pointed at
+     * a local server (e.g. Ollama) may take a key but not require one.
+     */
+    fun requiresApiKey(config: ProviderConfig): Boolean = needsApiKey
 
     /**
      * First missing requirement, or null when ready.
@@ -23,7 +30,7 @@ interface TranslationProvider {
      */
     suspend fun missingRequirement(config: ProviderConfig, hasApiKey: Boolean): Requirement?
 
-    /** [apiKey] may be null only when [needsApiKey] is false. */
+    /** [apiKey] may be null only when [requiresApiKey] is false. */
     fun createTranslator(config: ProviderConfig, apiKey: String?): Translator
 
     /** Clean-up applied before [config] is saved, e.g. dropping a trailing slash from a URL. */
@@ -48,6 +55,8 @@ interface TranslationProvider {
 
 /** What a provider still needs before Start is allowed. The setup screen turns each into a hint. */
 sealed interface Requirement {
+    /** The base URL doesn't parse, or uses plain http for an internet host. */
+    data object BaseUrl : Requirement
     data object ApiKey : Requirement
     data object Model : Requirement
     data object TargetLanguage : Requirement

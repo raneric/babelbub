@@ -24,6 +24,7 @@ fun LlmConfigFields(
     onChange: (ProviderConfig) -> Unit,
     apiKey: ApiKeyField,
     showBaseUrl: Boolean,
+    apiKeyOptional: Boolean = false,
 ) {
     OutlinedTextField(
         value = config[LlmProvider.MODEL],
@@ -43,7 +44,7 @@ fun LlmConfigFields(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    ApiKeyTextField(apiKey)
+    ApiKeyTextField(apiKey, optional = apiKeyOptional)
     OutlinedTextField(
         value = config[LlmProvider.TARGET_LANGUAGE],
         onValueChange = { onChange(config.with(LlmProvider.TARGET_LANGUAGE, it)) },
@@ -53,13 +54,16 @@ fun LlmConfigFields(
     )
 }
 
-/** The API key field, rendered the same way by every provider that needs one. */
+/**
+ * The API key field, rendered the same way by every provider that needs one.
+ * @param optional the current settings work without a key (a local server)
+ */
 @Composable
-fun ApiKeyTextField(field: ApiKeyField) {
+fun ApiKeyTextField(field: ApiKeyField, optional: Boolean = false) {
     OutlinedTextField(
         value = field.value,
         onValueChange = field.onChange,
-        label = { Text(stringResource(R.string.api_key)) },
+        label = { Text(stringResource(if (optional) R.string.api_key_optional else R.string.api_key)) },
         placeholder = { if (field.hasSaved) Text(stringResource(R.string.api_key_saved)) },
         supportingText = { Text(stringResource(R.string.api_key_hint)) },
         singleLine = true,
