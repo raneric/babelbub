@@ -1,4 +1,4 @@
-package app.tapslate.ui
+package app.tapslate.feature.setup.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tapslate.R
+import app.tapslate.feature.setup.OfflineError
 import app.tapslate.settings.Settings
 import app.tapslate.translate.OfflineLanguage
 import app.tapslate.translate.OfflineModels
@@ -41,7 +42,7 @@ fun OfflineSection(
     onWifiOnly: (Boolean) -> Unit,
     downloaded: Set<String>,
     downloading: Set<String>,
-    error: String?,
+    error: OfflineError?,
     onDownload: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -117,11 +118,19 @@ fun OfflineSection(
         }
         Text(stringResource(R.string.offline_pack_size), style = MaterialTheme.typography.bodySmall)
 
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        error?.message()?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
 private const val ENGLISH = "en"
+
+@Composable
+private fun OfflineError.message(): String = when (this) {
+    is OfflineError.PacksCheckFailed -> stringResource(R.string.offline_packs_check_failed, detail)
+    is OfflineError.DownloadFailed ->
+        stringResource(R.string.offline_download_failed, OfflineModels.displayName(code), detail)
+    is OfflineError.Other -> detail
+}
 
 /** A button that opens a scrollable list of languages. Avoids the still-shifting ExposedDropdownMenu API. */
 @Composable

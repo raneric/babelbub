@@ -1,7 +1,7 @@
 package app.tapslate.translate
 
 import android.graphics.Rect
-import app.tapslate.provider.offline.MlKitLanguagePackRepository
+import app.tapslate.provider.offline.LanguagePackRepository
 import app.tapslate.settings.Provider
 import app.tapslate.settings.Settings
 import kotlinx.serialization.Serializable
@@ -17,15 +17,18 @@ interface Translator {
 }
 
 object TranslatorFactory {
-    /** [apiKey] may be null only for providers that don't need one (offline). */
-    fun create(settings: Settings, apiKey: String?): Translator = when (settings.provider) {
+    /**
+     * [apiKey] may be null only for providers that don't need one (offline).
+     * [packs] tells the offline translator which language packs are on the phone.
+     */
+    fun create(settings: Settings, apiKey: String?, packs: LanguagePackRepository): Translator = when (settings.provider) {
         Provider.GEMINI -> GeminiTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
         Provider.OPENAI_COMPATIBLE -> OpenAiCompatibleTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
         Provider.ANTHROPIC -> AnthropicTranslator(settings.baseUrl, settings.model, apiKey.orEmpty())
         Provider.OFFLINE -> OfflineTranslator(
             settings.offlineSourceLanguage,
             settings.offlineTargetLanguage,
-            MlKitLanguagePackRepository.shared,
+            packs,
         )
     }
 }

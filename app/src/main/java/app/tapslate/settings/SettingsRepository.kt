@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
-class SettingsRepository(context: Context) {
+/** [SettingsStore] backed by DataStore; API keys are encrypted with [KeyVault]. */
+class SettingsRepository(context: Context) : SettingsStore {
     private val store = context.applicationContext.dataStore
 
     private object Keys {
@@ -26,7 +27,7 @@ class SettingsRepository(context: Context) {
         fun apiKey(provider: Provider) = stringPreferencesKey("api_key_${provider.name}")
     }
 
-    val settings: Flow<Settings> = store.data.map { prefs ->
+    override val settings: Flow<Settings> = store.data.map { prefs ->
         val provider = prefs[Keys.PROVIDER]
             ?.let { runCatching { Provider.valueOf(it) }.getOrNull() }
             ?: Provider.GEMINI
@@ -44,7 +45,7 @@ class SettingsRepository(context: Context) {
         )
     }
 
-    suspend fun save(settings: Settings) {
+    override suspend fun save(settings: Settings) {
         store.edit { prefs ->
             prefs[Keys.PROVIDER] = settings.provider.name
             prefs[Keys.MODEL] = settings.model.trim()
@@ -57,19 +58,19 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun saveApiKey(provider: Provider, apiKey: String) {
+    override suspend fun saveApiKey(provider: Provider, apiKey: String) {
         store.edit { it[Keys.apiKey(provider)] = KeyVault.encrypt(apiKey.trim()) }
     }
 
-    suspend fun hasApiKey(provider: Provider): Boolean =
+    override suspend fun hasApiKey(provider: Provider): Boolean =
         store.data.first()[Keys.apiKey(provider)] != null
 
-    suspend fun apiKey(provider: Provider): String? {
+    override suspend fun apiKey(provider: Provider): String? {
         val blob = store.data.first()[Keys.apiKey(provider)] ?: return null
         return runCatching { KeyVault.decrypt(blob) }.getOrNull()
     }
 
-    suspend fun clearApiKey(provider: Provider) {
+    override suspend fun clearApiKey(provider: Provider) {
         store.edit { it.remove(Keys.apiKey(provider)) }
     }
 }

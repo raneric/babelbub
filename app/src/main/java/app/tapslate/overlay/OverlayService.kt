@@ -31,9 +31,11 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import app.tapslate.MainActivity
 import app.tapslate.R
+import app.tapslate.TapslateApp
 import app.tapslate.capture.ScreenCapturer
 import app.tapslate.ocr.TextExtractor
-import app.tapslate.settings.SettingsRepository
+import app.tapslate.provider.offline.LanguagePackRepository
+import app.tapslate.settings.SettingsStore
 import app.tapslate.translate.OfflineEngines
 import app.tapslate.translate.TranslatorFactory
 import kotlinx.coroutines.CancellationException
@@ -76,7 +78,8 @@ class OverlayService : LifecycleService() {
     }
 
     private lateinit var windowManager: WindowManager
-    private lateinit var settings: SettingsRepository
+    private lateinit var settings: SettingsStore
+    private lateinit var languagePacks: LanguagePackRepository
     private var projection: MediaProjection? = null
     private var capturer: ScreenCapturer? = null
     private var bubble: ImageView? = null
@@ -87,7 +90,9 @@ class OverlayService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WindowManager::class.java)
-        settings = SettingsRepository(this)
+        val container = (application as TapslateApp).container
+        settings = container.settingsRepository
+        languagePacks = container.languagePacks
         createChannel()
     }
 
@@ -179,7 +184,7 @@ class OverlayService : LifecycleService() {
                     null
                 }
 
-                val translations = TranslatorFactory.create(current, key)
+                val translations = TranslatorFactory.create(current, key, languagePacks)
                     .translate(segments, current.targetLanguage)
                 showResult(ResultOverlay(this@OverlayService, segments, translations) { dismissResult() })
             } catch (e: CancellationException) {
