@@ -82,10 +82,19 @@ fun MainScreen(
         hasKey = repository.hasApiKey(s.provider)
         loaded = true
     }
+    val packsCheckFailedText = stringResource(R.string.offline_packs_check_failed)
     LaunchedEffect(provider, loaded) {
         if (loaded) hasKey = repository.hasApiKey(provider)
         if (loaded && provider.isOnDevice) {
-            downloadedPacks = runCatching { OfflineModels.downloaded() }.getOrDefault(emptySet())
+            try {
+                downloadedPacks = OfflineModels.downloaded()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Usually means Google Play services is missing; say so instead of silently disabling Start.
+                downloadedPacks = emptySet()
+                offlineError = packsCheckFailedText.format(e.message ?: e.javaClass.simpleName)
+            }
         }
     }
 
@@ -97,6 +106,25 @@ fun MainScreen(
         (hasKey || apiKeyInput.isNotBlank()) && model.isNotBlank() && targetLanguage.isNotBlank()
     }
     val canStart = overlayGranted && loaded && providerReady
+
+    // Why Start is disabled, so the user knows what to fix. Null when nothing is missing.
+    val missingPack = when {
+        !provider.isOnDevice -> null
+        offlineTarget !in downloadedPacks -> offlineTarget
+        offlineSource != Settings.AUTO_DETECT && offlineSource !in downloadedPacks -> offlineSource
+        else -> null
+    }
+    val startHint: String? = when {
+        !loaded -> null
+        !overlayGranted -> stringResource(R.string.start_hint_overlay)
+        missingPack != null ->
+            stringResource(R.string.start_hint_download_pack, OfflineModels.displayName(missingPack))
+        provider.isOnDevice -> null
+        !hasKey && apiKeyInput.isBlank() -> stringResource(R.string.start_hint_api_key)
+        model.isBlank() -> stringResource(R.string.start_hint_model)
+        targetLanguage.isBlank() -> stringResource(R.string.start_hint_target_language)
+        else -> null
+    }
     val savedText = stringResource(R.string.saved)
     val downloadFailedText = stringResource(R.string.offline_download_failed)
 
@@ -270,6 +298,13 @@ fun MainScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.start_bubble))
+                }
+                if (!canStart && startHint != null) {
+                    Text(
+                        startHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
 

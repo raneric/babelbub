@@ -33,6 +33,12 @@
 
     <string name="start_bubble">Start Tapslate</string>
     <string name="stop_bubble">Stop Tapslate</string>
+    <string name="start_hint_overlay">Allow \"Display over other apps\" in step 1 first.</string>
+    <string name="start_hint_download_pack">Download the %1$s language pack first.</string>
+    <string name="start_hint_api_key">Add your API key first.</string>
+    <string name="start_hint_model">Enter a model name first.</string>
+    <string name="start_hint_target_language">Enter a language to translate into first.</string>
+    <string name="offline_packs_check_failed">Couldn\'t check which language packs are on this phone. Offline mode needs Google Play services. (%1$s)</string>
     <string name="privacy_note">No Tapslate server: text is read on your phone and sent straight to the provider you chose, under your own account.</string>
 
     <string name="bubble_description">Translate this screen</string>
