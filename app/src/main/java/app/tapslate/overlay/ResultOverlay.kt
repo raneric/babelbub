@@ -68,12 +68,7 @@ class ResultOverlay(
                     setColor(Color.argb(240, 255, 255, 255))
                     cornerRadius = radius
                 }
-                // Safety net only: the layout already picked a size that fits. If the real
-                // text measures a little bigger, shrink a bit, but not below the readable minimum.
-                val max = placed.textPx.toInt().coerceAtLeast(minTextPx.toInt())
-                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                    this, minTextPx.toInt(), max, 1, TypedValue.COMPLEX_UNIT_PX,
-                )
+                applyTextSize(this, placed.textPx, minTextPx)
                 setOnLongClickListener {
                     copyToClipboard(context, placed.text)
                     true
@@ -122,6 +117,23 @@ class ResultOverlay(
 
     private fun dp(value: Float) =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, resources.displayMetrics)
+
+    /**
+     * Draws at [textPx], the size the layout picked to fit. As a safety net, if the real text
+     * measures a little bigger, auto-size may shrink it, but never below [minTextPx]. Auto-size
+     * needs a max strictly above its min, so a label already at the minimum gets a fixed size.
+     */
+    private fun applyTextSize(label: TextView, textPx: Float, minTextPx: Float) {
+        val min = minTextPx.toInt()
+        val max = textPx.toInt()
+        if (max > min) {
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                label, min, max, 1, TypedValue.COMPLEX_UNIT_PX,
+            )
+        } else {
+            label.setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx)
+        }
+    }
 
     private fun sp(value: Float) =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
