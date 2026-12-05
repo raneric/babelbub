@@ -2,7 +2,8 @@ package app.tapslate.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,9 +36,12 @@ import app.tapslate.overlay.OverlayService
 import app.tapslate.settings.Provider
 import app.tapslate.settings.Settings
 import app.tapslate.settings.SettingsRepository
+import app.tapslate.translate.OfflineModels
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(
     repository: SettingsRepository,
@@ -58,21 +62,89 @@ fun MainScreen(
     var hasKey by remember { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf<String?>(null) }
 
+    // Offline mode
+    var offlineSource by remember { mutableStateOf(Settings.AUTO_DETECT) }
+    var offlineTarget by remember { mutableStateOf("en") }
+    var offlineWifiOnly by remember { mutableStateOf(true) }
+    var downloadedPacks by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var downloadingPacks by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var offlineError by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(Unit) {
         val s = repository.settings.first()
         provider = s.provider
         model = s.model
         baseUrl = s.baseUrl
         targetLanguage = s.targetLanguage
+        offlineSource = s.offlineSourceLanguage
+        offlineTarget = s.offlineTargetLanguage
+        offlineWifiOnly = s.offlineWifiOnly
         hasKey = repository.hasApiKey(s.provider)
         loaded = true
     }
     LaunchedEffect(provider, loaded) {
         if (loaded) hasKey = repository.hasApiKey(provider)
+        if (loaded && provider.isOnDevice) {
+            downloadedPacks = runCatching { OfflineModels.downloaded() }.getOrDefault(emptySet())
+        }
     }
 
-    val canStart = overlayGranted && hasKey && model.isNotBlank() && targetLanguage.isNotBlank()
+    val providerReady = if (provider.isOnDevice) {
+        // No API key needed, but the language packs must be on the phone.
+        offlineTarget in downloadedPacks &&
+            (offlineSource == Settings.AUTO_DETECT || offlineSource in downloadedPacks)
+    } else {
+        (hasKey || apiKeyInput.isNotBlank()) && model.isNotBlank() && targetLanguage.isNotBlank()
+    }
+    val canStart = overlayGranted && loaded && providerReady
     val savedText = stringResource(R.string.saved)
+    val downloadFailedText = stringResource(R.string.offline_download_failed)
+
+    suspend fun saveAll() {
+        repository.save(
+            Settings(
+                provider = provider,
+                model = model,
+                baseUrl = baseUrl,
+                targetLanguage = targetLanguage,
+                offlineSourceLanguage = offlineSource,
+                offlineTargetLanguage = offlineTarget,
+                offlineWifiOnly = offlineWifiOnly,
+            ),
+        )
+        if (provider.requiresApiKey && apiKeyInput.isNotBlank()) {
+            repository.saveApiKey(provider, apiKeyInput)
+            apiKeyInput = ""
+            hasKey = true
+        }
+    }
+
+    fun downloadPack(code: String) {
+        if (code in downloadingPacks) return
+        offlineError = null
+        downloadingPacks = downloadingPacks + code
+        scope.launch {
+            try {
+                OfflineModels.download(code, offlineWifiOnly)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                offlineError = downloadFailedText.format(OfflineModels.displayName(code), e.message ?: "")
+            } finally {
+                downloadingPacks = downloadingPacks - code
+                downloadedPacks = runCatching { OfflineModels.downloaded() }.getOrDefault(downloadedPacks)
+            }
+        }
+    }
+
+    fun deletePack(code: String) {
+        offlineError = null
+        scope.launch {
+            runCatching { OfflineModels.delete(code) }
+                .onFailure { offlineError = it.message }
+            downloadedPacks = runCatching { OfflineModels.downloaded() }.getOrDefault(downloadedPacks)
+        }
+    }
 
     Scaffold { padding ->
         Column(
@@ -104,7 +176,7 @@ fun MainScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.step_provider_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.step_provider_body), style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Provider.entries.forEach { p ->
                             FilterChip(
                                 selected = provider == p,
@@ -120,52 +192,63 @@ fun MainScreen(
                             )
                         }
                     }
-                    OutlinedTextField(
-                        value = model,
-                        onValueChange = { model = it },
-                        label = { Text(stringResource(R.string.model)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (provider == Provider.OPENAI_COMPATIBLE) {
+                    if (provider.isOnDevice) {
+                        OfflineSection(
+                            sourceLanguage = offlineSource,
+                            onSourceLanguage = { offlineSource = it },
+                            targetLanguage = offlineTarget,
+                            onTargetLanguage = { offlineTarget = it },
+                            wifiOnly = offlineWifiOnly,
+                            onWifiOnly = { offlineWifiOnly = it },
+                            downloaded = downloadedPacks,
+                            downloading = downloadingPacks,
+                            error = offlineError,
+                            onDownload = { downloadPack(it) },
+                            onDelete = { deletePack(it) },
+                        )
+                    } else {
                         OutlinedTextField(
-                            value = baseUrl,
-                            onValueChange = { baseUrl = it },
-                            label = { Text(stringResource(R.string.base_url)) },
-                            supportingText = { Text(stringResource(R.string.base_url_hint)) },
+                            value = model,
+                            onValueChange = { model = it },
+                            label = { Text(stringResource(R.string.model)) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (provider == Provider.OPENAI_COMPATIBLE) {
+                            OutlinedTextField(
+                                value = baseUrl,
+                                onValueChange = { baseUrl = it },
+                                label = { Text(stringResource(R.string.base_url)) },
+                                supportingText = { Text(stringResource(R.string.base_url_hint)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        OutlinedTextField(
+                            value = apiKeyInput,
+                            onValueChange = { apiKeyInput = it },
+                            label = { Text(stringResource(R.string.api_key)) },
+                            placeholder = { if (hasKey) Text(stringResource(R.string.api_key_saved)) },
+                            supportingText = { Text(stringResource(R.string.api_key_hint)) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = targetLanguage,
+                            onValueChange = { targetLanguage = it },
+                            label = { Text(stringResource(R.string.target_language)) },
+                            singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    OutlinedTextField(
-                        value = apiKeyInput,
-                        onValueChange = { apiKeyInput = it },
-                        label = { Text(stringResource(R.string.api_key)) },
-                        placeholder = { if (hasKey) Text(stringResource(R.string.api_key_saved)) },
-                        supportingText = { Text(stringResource(R.string.api_key_hint)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = targetLanguage,
-                        onValueChange = { targetLanguage = it },
-                        label = { Text(stringResource(R.string.target_language)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     Button(
                         enabled = loaded,
                         onClick = {
                             scope.launch {
-                                repository.save(Settings(provider, model, baseUrl, targetLanguage))
-                                if (apiKeyInput.isNotBlank()) {
-                                    repository.saveApiKey(provider, apiKeyInput)
-                                    apiKeyInput = ""
-                                    hasKey = true
-                                }
+                                saveAll()
                                 savedMessage = savedText
                             }
                         },
@@ -180,7 +263,12 @@ fun MainScreen(
                     Text(stringResource(R.string.stop_bubble))
                 }
             } else {
-                Button(onClick = onStart, enabled = canStart, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    // Save first so the bubble uses what is on screen, not the last saved settings.
+                    onClick = { scope.launch { saveAll(); onStart() } },
+                    enabled = canStart,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(stringResource(R.string.start_bubble))
                 }
             }

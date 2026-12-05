@@ -8,7 +8,7 @@
     <string name="grant">Allow</string>
 
     <string name="step_provider_title">2. Your AI provider</string>
-    <string name="step_provider_body">Bring your own API key. Gemini has a free tier. Note: ChatGPT or Claude chat subscriptions do not include API access.</string>
+    <string name="step_provider_body">Bring your own API key (Gemini has a free tier; ChatGPT or Claude chat subscriptions do not include API access), or pick Offline to translate on the phone with no key.</string>
     <string name="model">Model</string>
     <string name="base_url">Base URL</string>
     <string name="base_url_hint">OpenAI, OpenRouter, Groq, Mistral, Ollama… any OpenAI-compatible endpoint</string>
@@ -17,6 +17,18 @@
     <string name="api_key_hint">Encrypted on this phone. Never sent anywhere except your provider.</string>
     <string name="target_language">Translate into</string>
     <string name="save">Save</string>
+
+    <string name="offline_body">Translates on this phone with Google ML Kit. No API key, no account, works without internet once the language packs are downloaded. Quality is below the AI providers, especially for slang and UI labels.</string>
+    <string name="offline_auto_detect">Auto-detect</string>
+    <string name="offline_source">Screen language</string>
+    <string name="offline_packs_title">Language packs on this phone</string>
+    <string name="offline_download">Download %1$s</string>
+    <string name="offline_downloading">Downloading %1$s…</string>
+    <string name="offline_download_failed">Couldn\'t download %1$s: %2$s</string>
+    <string name="offline_delete">Delete</string>
+    <string name="offline_add_pack">Add a language pack…</string>
+    <string name="offline_wifi_only">Download over Wi-Fi only</string>
+    <string name="offline_pack_size">Each pack is about 30 MB and is downloaded from Google once. With auto-detect, download every language you expect to read.</string>
     <string name="saved">Saved</string>
 
     <string name="start_bubble">Start Tapslate</string>
