@@ -99,6 +99,16 @@ class TranslateScreenUseCaseTest {
     }
 
     @Test
+    fun linesOfOneParagraphAreTranslatedTogether() = runTest {
+        recognizer.lineSpacing = 26 // 6 px between 20 px lines
+        val result = useCase(store("ON_DEVICE", ScreenScript.JAPANESE))("今日は\nいい天気")
+
+        result as Result.Translated
+        assertEquals(listOf("今日はいい天気"), result.segments.map { it.text })
+        assertEquals(mapOf(0 to "[0] 今日はいい天気"), result.translations)
+    }
+
+    @Test
     fun imageRecycledWhenRecognitionFails() = runTest {
         recognizer.error = IOException("ocr failed")
         val error = runCatching { useCase(store("ON_DEVICE"))("Hello") }.exceptionOrNull()

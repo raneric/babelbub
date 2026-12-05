@@ -2,7 +2,8 @@ package app.tapslate.ocr
 
 import android.graphics.Bitmap
 import app.tapslate.core.await
-import app.tapslate.translate.TextSegment
+import app.tapslate.layout.Box
+import app.tapslate.layout.OcrLine
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer as MlKitRecognizer
@@ -24,18 +25,12 @@ class MlKitTextRecognizer : TextRecognizer<Bitmap> {
         return TextRecognition.getClient(script.options()).also { current = script to it }
     }
 
-    override suspend fun recognize(image: Bitmap, script: ScreenScript): List<TextSegment> {
+    override suspend fun recognize(image: Bitmap, script: ScreenScript): List<OcrLine> {
         val result = recognizer(script).process(InputImage.fromBitmap(image, 0)).await()
-        return result.textBlocks
-            .filter { it.boundingBox != null && it.text.isNotBlank() }
-            .mapIndexed { index, block ->
-                TextSegment(
-                    id = index,
-                    // CJK lines are joined without a space; Latin words need one.
-                    text = block.text.replace("\n", if (script.joinsWithoutSpace) "" else " "),
-                    bounds = block.boundingBox!!,
-                )
-            }
+        return result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+            val box = line.boundingBox ?: return@mapNotNull null
+            OcrLine(line.text, Box(box.left, box.top, box.right, box.bottom)).takeIf { line.text.isNotBlank() }
+        }
     }
 
     @Synchronized

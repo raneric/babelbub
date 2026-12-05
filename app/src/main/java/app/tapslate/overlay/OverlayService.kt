@@ -209,7 +209,7 @@ class OverlayService : LifecycleService() {
     }
 
     private fun showResult(result: Result.Translated) {
-        val view = ResultOverlay(this, result.segments, result.translations) { dismissResult() }
+        val view = ResultOverlay(this, result.segments, result.translations, screenSize) { dismissResult() }
         windowManager.addView(view, fullScreenOverlayParams())
         resultView = view
         bubble.bringToFront()

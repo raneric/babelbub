@@ -1,5 +1,6 @@
 package app.tapslate.translate
 
+import app.tapslate.layout.ParagraphMerger
 import app.tapslate.ocr.TextRecognizer
 import app.tapslate.provider.ProviderRegistry
 import app.tapslate.settings.AppSettings
@@ -8,7 +9,7 @@ import kotlinx.coroutines.flow.first
 
 /**
  * What happens when the bubble is tapped, once the screen is captured:
- * OCR on the phone → the selected provider translates → typed result.
+ * OCR on the phone → lines grouped into paragraphs → the selected provider translates → typed result.
  * Pure coroutine code behind interfaces, so it is tested on the JVM.
  *
  * Generic over the screenshot type [I] (`Bitmap` on the phone) for the same reason.
@@ -38,7 +39,8 @@ class TranslateScreenUseCase<I : Any>(
         val segments: List<TextSegment>
         try {
             app = settings.appSettings.first()
-            segments = recognizer.recognize(image, app.screenScript)
+            val lines = recognizer.recognize(image, app.screenScript)
+            segments = ParagraphMerger.merge(lines, app.screenScript.joinsWithoutSpace)
         } finally {
             recycle(image)
         }
