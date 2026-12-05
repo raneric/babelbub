@@ -14,16 +14,20 @@ import app.tapslate.translate.Translator
 class FakeProvider(
     override val id: String = "FAKE",
     override val needsApiKey: Boolean = true,
+    /** Like an OpenAI-compatible provider pointed at a local server when it returns false. */
+    private val keyRequired: (ProviderConfig) -> Boolean = { needsApiKey },
 ) : TranslationProvider {
     override val label = "Fake"
     override val defaultConfig = ProviderConfig(mapOf("model" to "fake-1"))
     val createdWith = mutableListOf<Pair<ProviderConfig, String?>>()
 
     override suspend fun missingRequirement(config: ProviderConfig, hasApiKey: Boolean): Requirement? = when {
-        needsApiKey && !hasApiKey -> Requirement.ApiKey
+        requiresApiKey(config) && !hasApiKey -> Requirement.ApiKey
         config["model"].isBlank() -> Requirement.Model
         else -> null
     }
+
+    override fun requiresApiKey(config: ProviderConfig) = keyRequired(config)
 
     override fun createTranslator(config: ProviderConfig, apiKey: String?): Translator {
         createdWith += config to apiKey

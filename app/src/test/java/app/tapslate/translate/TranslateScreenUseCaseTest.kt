@@ -17,12 +17,13 @@ class TranslateScreenUseCaseTest {
 
     private val cloud = FakeProvider(id = "CLOUD", needsApiKey = true)
     private val onDevice = FakeProvider(id = "ON_DEVICE", needsApiKey = false)
+    private val local = FakeProvider(id = "LOCAL", needsApiKey = true, keyRequired = { it["host"] != "lan" })
     private val recognizer = FakeTextRecognizer()
     private val recycled = mutableListOf<String>()
 
     private fun useCase(store: FakeSettingsStore) = TranslateScreenUseCase(
         settings = store,
-        registry = ProviderRegistry(listOf(cloud, onDevice)),
+        registry = ProviderRegistry(listOf(cloud, onDevice, local)),
         recognizer = recognizer,
         recycle = { recycled += it },
     )
@@ -53,6 +54,29 @@ class TranslateScreenUseCaseTest {
         val result = useCase(store("ON_DEVICE"))("Hello")
         assertTrue(result is Result.Translated)
         assertEquals(null, onDevice.createdWith.single().second)
+    }
+
+    @Test
+    fun keyOptionalForLocalServer() = runTest {
+        val store = store("LOCAL").apply { configs["LOCAL"] = mapOf("model" to "m", "host" to "lan") }
+        assertTrue(useCase(store)("Hello") is Result.Translated)
+        assertEquals(null, local.createdWith.single().second)
+    }
+
+    @Test
+    fun savedKeyStillSentToLocalServer() = runTest {
+        val store = store("LOCAL").apply {
+            keys["LOCAL"] = "lm-studio-key"
+            configs["LOCAL"] = mapOf("model" to "m", "host" to "lan")
+        }
+        useCase(store)("Hello")
+        assertEquals("lm-studio-key", local.createdWith.single().second)
+    }
+
+    @Test
+    fun keyStillRequiredForInternetServer() = runTest {
+        val store = store("LOCAL").apply { configs["LOCAL"] = mapOf("model" to "m", "host" to "internet") }
+        assertEquals(Result.MissingApiKey, useCase(store)("Hello"))
     }
 
     @Test

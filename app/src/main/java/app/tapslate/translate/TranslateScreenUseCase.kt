@@ -26,7 +26,7 @@ class TranslateScreenUseCase<I : Any>(
         /** No screenshot yet. */
         data object NoFrame : Result
         data object NoText : Result
-        /** The selected provider needs an API key and none is saved. */
+        /** The selected provider's settings require an API key and none is saved. */
         data object MissingApiKey : Result
     }
 
@@ -45,12 +45,9 @@ class TranslateScreenUseCase<I : Any>(
         if (segments.isEmpty()) return Result.NoText
 
         val provider = registry.byId(app.providerId)
-        val key = if (provider.needsApiKey) {
-            settings.apiKey(provider.id) ?: return Result.MissingApiKey
-        } else {
-            null
-        }
         val config = settings.providerConfig(provider).first()
+        val key = if (provider.needsApiKey) settings.apiKey(provider.id) else null
+        if (key == null && provider.requiresApiKey(config)) return Result.MissingApiKey
         val translations = provider.createTranslator(config, key).translate(segments)
         return Result.Translated(segments, translations)
     }

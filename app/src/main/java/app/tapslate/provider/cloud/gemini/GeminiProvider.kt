@@ -1,13 +1,15 @@
 package app.tapslate.provider.cloud.gemini
 
+import app.tapslate.core.http.ProviderException
 import app.tapslate.provider.ProviderConfig
 import app.tapslate.provider.cloud.LlmProvider
+import app.tapslate.provider.cloud.asArray
+import app.tapslate.provider.cloud.asObject
+import app.tapslate.provider.cloud.asString
+import app.tapslate.provider.cloud.noTextError
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -45,8 +47,18 @@ class GeminiProvider : LlmProvider() {
         }
     }
 
-    override fun extractText(response: JsonObject): String =
-        response["candidates"]!!.jsonArray[0]
-            .jsonObject["content"]!!.jsonObject["parts"]!!.jsonArray
-            .joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.content.orEmpty() }
+    override fun extractText(response: JsonObject): String {
+        val candidate = response["candidates"].asArray()?.firstOrNull().asObject()
+        if (candidate == null) {
+            // A blocked prompt comes back with no candidates and a block reason.
+            val blocked = response["promptFeedback"].asObject()?.get("blockReason").asString()
+            throw blocked?.let { ProviderException("Gemini blocked this text ($it).") } ?: noTextError()
+        }
+        val parts = candidate["content"].asObject()?.get("parts").asArray()
+        val text = parts?.joinToString("") { it.asObject()?.get("text").asString().orEmpty() }
+        if (text.isNullOrEmpty()) {
+            throw noTextError(candidate["finishReason"].asString()?.let { "finish reason: $it" })
+        }
+        return text
+    }
 }

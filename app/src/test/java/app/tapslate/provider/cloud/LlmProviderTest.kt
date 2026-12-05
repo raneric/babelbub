@@ -1,5 +1,6 @@
 package app.tapslate.provider.cloud
 
+import app.tapslate.core.http.ProviderException
 import app.tapslate.provider.Requirement
 import app.tapslate.provider.cloud.anthropic.AnthropicProvider
 import app.tapslate.provider.cloud.gemini.GeminiProvider
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -117,6 +119,69 @@ class LlmProviderTest {
                 """"messages":[{"role":"user","content":"U"}]}""",
             anthropic.body(config, "S", "U").toString(),
         )
+    }
+
+    // endregion
+
+    // region Missing fields give readable errors, not NullPointerException
+
+    private fun noTextMessage(block: () -> Unit): String =
+        assertThrows(ProviderException::class.java) { block() }.message!!
+
+    @Test
+    fun geminiBlockedPrompt() {
+        val response = json("""{"promptFeedback":{"blockReason":"SAFETY"}}""")
+        assertEquals("Gemini blocked this text (SAFETY).", noTextMessage { gemini.extractText(response) })
+    }
+
+    @Test
+    fun geminiCandidateWithoutContent() {
+        val response = json("""{"candidates":[{"finishReason":"MAX_TOKENS"}]}""")
+        assertEquals(
+            "The provider returned no text (finish reason: MAX_TOKENS).",
+            noTextMessage { gemini.extractText(response) },
+        )
+    }
+
+    @Test
+    fun openAiWithoutChoices() {
+        assertEquals("The provider returned no text.", noTextMessage { openAi.extractText(json("""{"id":"x"}""")) })
+        assertEquals("The provider returned no text.", noTextMessage { openAi.extractText(json("""{"choices":[]}""")) })
+    }
+
+    @Test
+    fun anthropicWithoutTextBlock() {
+        val response = json("""{"content":[],"stop_reason":"max_tokens"}""")
+        assertEquals(
+            "The provider returned no text (stop reason: max_tokens).",
+            noTextMessage { anthropic.extractText(response) },
+        )
+    }
+
+    // endregion
+
+    // region Local servers
+
+    private fun openAiAt(baseUrl: String) = openAi.defaultConfig.with(LlmProvider.BASE_URL, baseUrl)
+
+    @Test
+    fun localServerNeedsNoKey() = runTest {
+        listOf("http://localhost:11434/v1", "http://192.168.1.20:1234/v1", "http://10.0.2.2:11434/v1/").forEach {
+            assertNull(it, openAi.missingRequirement(openAiAt(it), hasApiKey = false))
+        }
+    }
+
+    @Test
+    fun internetServerStillNeedsKey() = runTest {
+        assertEquals(Requirement.ApiKey, openAi.missingRequirement(openAiAt("https://openrouter.ai/api/v1"), false))
+        assertEquals(Requirement.ApiKey, anthropic.missingRequirement(anthropic.defaultConfig, false))
+    }
+
+    @Test
+    fun plainHttpToInternetHostIsBlocked() = runTest {
+        assertEquals(Requirement.BaseUrl, openAi.missingRequirement(openAiAt("http://api.openai.com/v1"), true))
+        assertEquals(Requirement.BaseUrl, openAi.missingRequirement(openAiAt("api.openai.com/v1"), true))
+        assertEquals(Requirement.BaseUrl, openAi.missingRequirement(openAiAt(""), true))
     }
 
     // endregion

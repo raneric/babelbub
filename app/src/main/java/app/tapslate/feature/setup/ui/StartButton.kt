@@ -56,6 +56,7 @@ private fun StartBlocker.message(): String? = when (this) {
 private fun Requirement.message(): String = when (this) {
     is Requirement.LanguagePack ->
         stringResource(R.string.start_hint_download_pack, OfflineModels.displayName(code))
+    Requirement.BaseUrl -> stringResource(R.string.start_hint_base_url)
     Requirement.ApiKey -> stringResource(R.string.start_hint_api_key)
     Requirement.Model -> stringResource(R.string.start_hint_model)
     Requirement.TargetLanguage -> stringResource(R.string.start_hint_target_language)

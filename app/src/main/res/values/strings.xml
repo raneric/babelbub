@@ -11,8 +11,9 @@
     <string name="step_provider_body">Bring your own API key (Gemini has a free tier; ChatGPT or Claude chat subscriptions do not include API access), or pick Offline to translate on the phone with no key.</string>
     <string name="model">Model</string>
     <string name="base_url">Base URL</string>
-    <string name="base_url_hint">OpenAI, OpenRouter, Groq, Mistral, Ollama… any OpenAI-compatible endpoint</string>
+    <string name="base_url_hint">OpenAI, OpenRouter, Groq, Mistral, Ollama… any OpenAI-compatible endpoint. Plain http only for local network servers.</string>
     <string name="api_key">API key</string>
+    <string name="api_key_optional">API key (optional for local servers)</string>
     <string name="api_key_saved">•••••••• saved</string>
     <string name="api_key_hint">Encrypted on this phone. Never sent anywhere except your provider.</string>
     <string name="target_language">Translate into</string>
@@ -37,6 +38,7 @@
     <string name="stop_bubble">Stop Tapslate</string>
     <string name="start_hint_overlay">Allow \"Display over other apps\" in step 1 first.</string>
     <string name="start_hint_download_pack">Download the %1$s language pack first.</string>
+    <string name="start_hint_base_url">Enter a valid base URL first. Use https:// unless the server is on your local network.</string>
     <string name="start_hint_api_key">Add your API key first.</string>
     <string name="start_hint_model">Enter a model name first.</string>
     <string name="start_hint_target_language">Enter a language to translate into first.</string>

@@ -1,6 +1,7 @@
 package app.tapslate.translate
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -29,7 +30,11 @@ internal object TranslationPrompt {
         val start = raw.indexOf('[')
         val end = raw.lastIndexOf(']')
         require(start >= 0 && end > start) { "The model did not return a JSON array" }
-        val items = json.decodeFromString<List<Item>>(raw.substring(start, end + 1))
+        val items = try {
+            json.decodeFromString<List<Item>>(raw.substring(start, end + 1))
+        } catch (e: SerializationException) {
+            throw IllegalArgumentException("The model's reply wasn't in the expected translation format", e)
+        }
         return items.associate { it.id to it.text }
     }
 }
