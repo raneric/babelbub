@@ -3,7 +3,7 @@ package app.tapslate.feature.setup
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.tapslate.TapslateApp
+import app.tapslate.BabelbubApp
 import app.tapslate.overlay.OverlayService
 
 /**
@@ -12,7 +12,7 @@ import app.tapslate.overlay.OverlayService
  */
 val SetupViewModelFactory: ViewModelProvider.Factory = viewModelFactory {
     initializer {
-        val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as TapslateApp
+        val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as BabelbubApp
         SetupViewModel(
             settings = app.container.settingsRepository,
             registry = app.container.providerRegistry,

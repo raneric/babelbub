@@ -36,7 +36,7 @@ class OfflineTranslator(
 
         if (plan.groups.isEmpty()) {
             if (plan.unchanged.isEmpty()) {
-                throw OfflineTranslationException("Couldn't tell the screen's language. Pick it in Tapslate.")
+                throw OfflineTranslationException("Couldn't tell the screen's language. Pick it in Babelbub.")
             }
             val name = OfflineModels.displayName(this.targetLanguage)
             throw OfflineTranslationException("This screen is already in $name.")
@@ -47,7 +47,7 @@ class OfflineTranslator(
         val translatable = plan.groups.filterKeys { it in available && this.targetLanguage in available }
         if (translatable.isEmpty()) {
             val names = missing.joinToString { OfflineModels.displayName(it) }
-            throw OfflineTranslationException("Download the $names language pack in Tapslate first.")
+            throw OfflineTranslationException("Download the $names language pack in Babelbub first.")
         }
 
         val result = mutableMapOf<Int, String>()

@@ -4,7 +4,7 @@ import android.app.Application
 import app.tapslate.core.AppContainer
 
 /** Creates the [AppContainer] once per process, so every screen and service shares it. */
-class TapslateApp : Application() {
+class BabelbubApp : Application() {
     lateinit var container: AppContainer
         private set
 

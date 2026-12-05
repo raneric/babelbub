@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material "translate" icon (Apache 2.0) -->
+<!-- Babelbub mark, single colour: the floating bubble and the Quick Settings tile. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12.87,15.07l-2.54,-2.51 0.03,-0.03c1.74,-1.94 2.98,-4.17 3.71,-6.53L17,6L17,4h-7L10,2L8,2v2L1,4v1.99h11.17C11.5,7.92 10.44,9.75 9,11.35 8.07,10.32 7.3,9.19 6.69,8h-2c0.73,1.63 1.73,3.17 2.98,4.56l-5.09,5.02L4,19l5,-5 3.11,3.11 0.76,-2.04zM18.5,10h-2L12,22h2l1.12,-3h4.75L21,22h2l-4.5,-12zM15.88,17l1.62,-4.33L19.12,17h-3.24z" />
+    android:viewportWidth="62"
+    android:viewportHeight="62">
+    <group
+        android:translateX="-24"
+        android:translateY="-25">
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="4"
+            android:strokeLineJoin="round"
+            android:pathData="M57,26 H71 A11,11 0 0 1 82,37 V44 L84,58 L70,52 H57 A11,11 0 0 1 46,41 V37 A11,11 0 0 1 57,26 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M39,42 H59 A13,13 0 0 1 72,55 V63 A13,13 0 0 1 59,76 H44 L28,86 L26,66 V55 A13,13 0 0 1 39,42 Z M37,55 H61 A2,2 0 0 1 61,59 H37 A2,2 0 0 1 37,55 Z M37,63 H51 A2,2 0 0 1 51,67 H37 A2,2 0 0 1 37,63 Z" />
+    </group>
 </vector>

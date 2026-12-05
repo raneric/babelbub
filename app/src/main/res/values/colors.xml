@@ -1,4 +1,5 @@
 <resources>
-    <color name="tapslate_primary">#4F46E5</color>
+    <color name="babelbub_primary">#4F46E5</color>
     <color name="ic_launcher_background">#4F46E5</color>
+    <color name="ic_launcher_accent">#FBBF24</color>
 </resources>

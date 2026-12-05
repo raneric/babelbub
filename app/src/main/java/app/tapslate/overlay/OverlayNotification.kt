@@ -10,7 +10,7 @@ import androidx.core.app.NotificationCompat
 import app.tapslate.MainActivity
 import app.tapslate.R
 
-/** The low-importance channel for the "Tapslate is on" notification. */
+/** The low-importance channel for the "Babelbub is on" notification. */
 internal fun createNotificationChannel(context: Context, channelId: String) {
     val channel = NotificationChannel(
         channelId,

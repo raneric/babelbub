@@ -140,7 +140,7 @@ class ResultOverlay(
 
     private fun copyToClipboard(context: Context, text: String) {
         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Tapslate", text))
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Babelbub", text))
     }
 
     /** Measures text the way the label's TextView will draw it (font padding included). */

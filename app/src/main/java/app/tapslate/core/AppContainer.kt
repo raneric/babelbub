@@ -17,7 +17,7 @@ import app.tapslate.translate.TranslateScreenUseCase
 
 /**
  * Manual dependency injection: owns the app-wide singletons. No DI framework,
- * the app is small enough to wire by hand. Get it from [app.tapslate.TapslateApp.container].
+ * the app is small enough to wire by hand. Get it from [app.tapslate.BabelbubApp.container].
  */
 class AppContainer(context: Context) {
     val settingsRepository = SettingsRepository(context.applicationContext.settingsDataStore)

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
 /**
- * Requests go straight to the provider the user picked. Nothing passes through a Tapslate server.
+ * Requests go straight to the provider the user picked. Nothing passes through a Babelbub server.
  * Every failure is thrown as a [ProviderException] whose message can be shown as is.
  */
 internal object JsonHttp {

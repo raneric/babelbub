@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Calls go straight from the phone to the user's chosen AI provider. No Tapslate server. -->
+    <!-- Calls go straight from the phone to the user's chosen AI provider. No Babelbub server. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Floating bubble and translation overlay. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:name=".TapslateApp"
+        android:name=".BabelbubApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
@@ -21,7 +21,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Tapslate"
+        android:theme="@style/Theme.Babelbub"
         tools:targetApi="31">
 
         <activity
@@ -60,6 +60,6 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.Tapslate.Translucent" />
+            android:theme="@style/Theme.Babelbub.Translucent" />
     </application>
 </manifest>

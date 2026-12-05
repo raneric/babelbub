@@ -11,7 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import app.tapslate.MainActivity
 import app.tapslate.R
-import app.tapslate.TapslateApp
+import app.tapslate.BabelbubApp
 import app.tapslate.feature.setup.StartBlocker
 import app.tapslate.feature.setup.savedStartBlocker
 import app.tapslate.overlay.OverlayService
@@ -50,7 +50,7 @@ class StartBubbleActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            val container = (application as TapslateApp).container
+            val container = (application as BabelbubApp).container
             val blocker = try {
                 savedStartBlocker(
                     settings = container.settingsRepository,

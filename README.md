@@ -1,9 +1,11 @@
-# Tapslate
+# Babelbub
+
+<img src="docs/icon-preview.png" alt="Babelbub icon" width="480">
 
 **Tap the bubble, translate the screen.** A free Android app that translates the text of whatever app is open, using **your own AI provider and API key** (BYOK).
 
-- **Free forever.** No subscription, no Tapslate account.
-- **No backend.** Text goes straight from your phone to the provider you picked, under your own account. Nothing passes through a Tapslate server.
+- **Free forever.** No subscription, no Babelbub account.
+- **No backend.** Text goes straight from your phone to the provider you picked, under your own account. Nothing passes through a Babelbub server.
 - **Your model.** Google Gemini (free tier available), Anthropic, or any OpenAI-compatible endpoint (OpenAI, OpenRouter, Mistral, Groq, DeepSeek, Ollama, LM Studio…).
 - **Or fully offline.** Pick *Offline (on-device)* to translate with Google ML Kit on the phone: no API key, no network once the language packs (~30 MB each) are downloaded.
 
@@ -26,7 +28,7 @@ The screenshot itself never leaves the phone. Only the recognised text is sent t
 
 ### Quick Settings tile
 
-Add the **Tapslate** tile to Quick Settings (pull down the notification shade twice, tap the pencil, drag the tile in) to turn the bubble on and off without opening the app. The tile is lit while the bubble is on. Turning it on still shows Android's screen-capture dialog, since Android asks for every capture session. If setup isn't finished (overlay permission, API key, language pack…), the tile opens the setup screen instead.
+Add the **Babelbub** tile to Quick Settings (pull down the notification shade twice, tap the pencil, drag the tile in) to turn the bubble on and off without opening the app. The tile is lit while the bubble is on. Turning it on still shows Android's screen-capture dialog, since Android asks for every capture session. If setup isn't finished (overlay permission, API key, language pack…), the tile opens the setup screen instead.
 
 ### Offline mode
 
@@ -40,13 +42,13 @@ paragraphs ──► ML Kit language ID (auto-detect, optional) ──► ML Kit
 - Auto-detect identifies each long paragraph separately and falls back to the screen's dominant language for short ones, so a page mixing two languages works if both packs are installed.
 - Paragraphs already in the target language, or in a language whose pack is missing, are left as they are.
 
-Why not AccessibilityService? Google Play restricts it to real accessibility tools, so Tapslate uses screen capture + OCR instead.
+Why not AccessibilityService? Google Play restricts it to real accessibility tools, so Babelbub uses screen capture + OCR instead.
 
 ## Project layout
 
 ```
 app/src/main/java/app/tapslate/
-├── TapslateApp.kt             # Application; creates the AppContainer
+├── BabelbubApp.kt             # Application; creates the AppContainer
 ├── MainActivity.kt            # permissions + start/stop
 ├── core/                      # AppContainer (manual DI), Task.await(), JSON HTTP
 ├── feature/setup/             # SetupViewModel + Compose setup screen (cards)
@@ -93,4 +95,4 @@ Min Android version: 10 (API 29).
 
 ## Privacy
 
-Tapslate has no server and no analytics. Your API key is encrypted with a key stored in the Android Keystore and is excluded from backups. Screen text is sent only to the AI provider you configure; their privacy terms apply to that request. In offline mode, screen text never leaves the phone; the only network use is downloading ML Kit language packs from Google.
+Babelbub has no server and no analytics. Your API key is encrypted with a key stored in the Android Keystore and is excluded from backups. Screen text is sent only to the AI provider you configure; their privacy terms apply to that request. In offline mode, screen text never leaves the phone; the only network use is downloading ML Kit language packs from Google.

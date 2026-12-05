@@ -14,7 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * The "Tapslate" tile in Quick Settings: starts or stops the bubble without opening the app.
+ * The "Babelbub" tile in Quick Settings: starts or stops the bubble without opening the app.
  *
  * Stopping is direct. Starting needs the screen-capture consent dialog, which only an
  * activity can show, so the tile opens the invisible [StartBubbleActivity] and collapses
