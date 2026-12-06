@@ -252,4 +252,17 @@ class SetupViewModelTest {
         assertEquals("fake-1", vm.state.value.providerConfig["model"])
         assertTrue(vm.state.value.canStart)
     }
+
+    @Test
+    fun clearCacheClearsAndConfirms() = runTest {
+        var cleared = 0
+        val vm = SetupViewModel(FakeSettingsStore(), registry, packs, MutableStateFlow(false)) { cleared++ }
+        advanceUntilIdle()
+        assertFalse(vm.state.value.cacheClearedMessageVisible)
+
+        vm.clearCache()
+
+        assertEquals(1, cleared)
+        assertTrue(vm.state.value.cacheClearedMessageVisible)
+    }
 }

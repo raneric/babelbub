@@ -15,12 +15,14 @@ import kotlinx.coroutines.flow.first
  * Generic over the screenshot type [I] (`Bitmap` on the phone) for the same reason.
  *
  * @param recycle frees a screenshot once it has been read
+ * @param cache translations already made; paragraphs found there aren't sent to the provider again
  */
 class TranslateScreenUseCase<I : Any>(
     private val settings: SettingsStore,
     private val registry: ProviderRegistry,
     private val recognizer: TextRecognizer<I>,
     private val recycle: (I) -> Unit,
+    private val cache: TranslationCache = TranslationCache(),
 ) {
     sealed interface Result {
         data class Translated(val segments: List<TextSegment>, val translations: Map<Int, String>) : Result
@@ -50,7 +52,12 @@ class TranslateScreenUseCase<I : Any>(
         val config = settings.providerConfig(provider).first()
         val key = if (provider.needsApiKey) settings.apiKey(provider.id) else null
         if (key == null && provider.requiresApiKey(config)) return Result.MissingApiKey
-        val translations = provider.createTranslator(config, key).translate(segments)
+        val translator = CachingTranslator(
+            delegate = provider.createTranslator(config, key),
+            cache = cache,
+            scope = TranslationCache.scopeOf(provider.id, config.values),
+        )
+        val translations = translator.translate(segments)
         return Result.Translated(segments, translations)
     }
 }

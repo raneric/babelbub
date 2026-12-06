@@ -14,6 +14,7 @@ import app.babelbub.provider.offline.OfflineProvider
 import app.babelbub.settings.SettingsRepository
 import app.babelbub.settings.settingsDataStore
 import app.babelbub.translate.TranslateScreenUseCase
+import app.babelbub.translate.TranslationCache
 
 /**
  * Manual dependency injection: owns the app-wide singletons. No DI framework,
@@ -39,10 +40,17 @@ class AppContainer(context: Context) {
         ),
     )
 
+    /**
+     * Recent translations, in memory for as long as the app process lives, so it also
+     * survives stopping and restarting the bubble. Cleared from the setup screen.
+     */
+    val translationCache = TranslationCache()
+
     val translateScreen = TranslateScreenUseCase(
         settings = settingsRepository,
         registry = providerRegistry,
         recognizer = textRecognizer,
         recycle = Bitmap::recycle,
+        cache = translationCache,
     )
 }

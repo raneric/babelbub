@@ -21,11 +21,14 @@ class TranslateScreenUseCaseTest {
     private val recognizer = FakeTextRecognizer()
     private val recycled = mutableListOf<String>()
 
+    private val cache = TranslationCache()
+
     private fun useCase(store: FakeSettingsStore) = TranslateScreenUseCase(
         settings = store,
         registry = ProviderRegistry(listOf(cloud, onDevice, local)),
         recognizer = recognizer,
         recycle = { recycled += it },
+        cache = cache,
     )
 
     private fun store(providerId: String, script: ScreenScript = ScreenScript.LATIN) =
@@ -114,5 +117,24 @@ class TranslateScreenUseCaseTest {
         val error = runCatching { useCase(store("ON_DEVICE"))("Hello") }.exceptionOrNull()
         assertTrue(error is IOException)
         assertEquals(listOf("Hello"), recycled)
+    }
+
+    @Test
+    fun secondTapOfSameScreenIsServedFromCache() = runTest {
+        val useCase = useCase(store("ON_DEVICE"))
+        val first = useCase("Hello\nWorld") as Result.Translated
+        val second = useCase("Hello\nWorld") as Result.Translated
+
+        assertEquals(first.translations, second.translations)
+        assertEquals(listOf(listOf("Hello", "World")), onDevice.translated)
+    }
+
+    @Test
+    fun changingModelBypassesCache() = runTest {
+        val store = store("ON_DEVICE")
+        useCase(store)("Hello")
+        store.configs["ON_DEVICE"] = mapOf("model" to "other")
+        useCase(store)("Hello")
+        assertEquals(2, onDevice.translated.size)
     }
 }

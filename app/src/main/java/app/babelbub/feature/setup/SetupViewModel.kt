@@ -32,12 +32,14 @@ import kotlinx.coroutines.launch
  * Built by [SetupViewModelFactory] from the app's [app.babelbub.core.AppContainer].
  *
  * @param running whether the bubble is on, e.g. `OverlayService.running`
+ * @param clearTranslationCache forgets remembered translations, e.g. `TranslationCache::clear`
  */
 class SetupViewModel(
     private val settings: SettingsStore,
     private val registry: ProviderRegistry,
     private val packs: LanguagePackRepository,
     running: StateFlow<Boolean>,
+    private val clearTranslationCache: () -> Unit = {},
 ) : ViewModel() {
 
     // Intents update this synchronously, so text fields never see a stale value.
@@ -165,6 +167,12 @@ class SetupViewModel(
             }
             refreshPacks()
         }
+    }
+
+    /** The "Clear translation cache" button: the next tap translates everything afresh. */
+    fun clearCache() {
+        clearTranslationCache()
+        ui.update { it.copy(cacheClearedMessageVisible = true) }
     }
 
     /** The Save button: persists everything and shows "Saved". */
