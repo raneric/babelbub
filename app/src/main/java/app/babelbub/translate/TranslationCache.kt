@@ -1,5 +1,7 @@
 package app.babelbub.translate
 
+import app.babelbub.core.PerfLog
+
 /**
  * Remembers recent translations so tapping the same screen again shows them instantly and
  * doesn't pay for a second API call. Entries are per paragraph ([TextSegment]), so a screen
@@ -78,6 +80,10 @@ class CachingTranslator(
             val cached = cache[TranslationCache.Key(scope, text)]
             if (cached != null) result[segment.id] = cached else misses.getOrPut(text) { mutableListOf() } += segment
         }
+        PerfLog.log(
+            "Cache: ${segments.size - misses.values.sumOf { it.size }} of ${segments.size} paragraphs cached, " +
+                "sending ${misses.size} (${misses.keys.sumOf { it.length }} chars)",
+        )
         if (misses.isEmpty()) return result
 
         val translated = delegate.translate(misses.values.map { it.first() })

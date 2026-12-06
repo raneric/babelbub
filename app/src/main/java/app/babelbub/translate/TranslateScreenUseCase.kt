@@ -1,5 +1,6 @@
 package app.babelbub.translate
 
+import app.babelbub.core.PerfLog
 import app.babelbub.layout.ParagraphMerger
 import app.babelbub.ocr.TextRecognizer
 import app.babelbub.provider.ProviderRegistry
@@ -39,10 +40,13 @@ class TranslateScreenUseCase<I : Any>(
 
         val app: AppSettings
         val segments: List<TextSegment>
+        val ocrMs: Long
         try {
             app = settings.appSettings.first()
-            val lines = recognizer.recognize(image, app.screenScript)
+            val (lines, ms) = PerfLog.timed { recognizer.recognize(image, app.screenScript) }
+            ocrMs = ms
             segments = ParagraphMerger.merge(lines, app.screenScript.joinsWithoutSpace)
+            PerfLog.log("OCR ${ocrMs} ms: ${lines.size} lines → ${segments.size} paragraphs")
         } finally {
             recycle(image)
         }
@@ -57,7 +61,8 @@ class TranslateScreenUseCase<I : Any>(
             cache = cache,
             scope = TranslationCache.scopeOf(provider.id, config.values),
         )
-        val translations = translator.translate(segments)
+        val (translations, translateMs) = PerfLog.timed { translator.translate(segments) }
+        PerfLog.log("Translate ${translateMs} ms with ${provider.id} (OCR ${ocrMs} ms before it)")
         return Result.Translated(segments, translations)
     }
 }

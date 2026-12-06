@@ -216,4 +216,26 @@ class LlmProviderTest {
         assertEquals(Requirement.TargetLanguage, gemini.missingRequirement(config.with(LlmProvider.TARGET_LANGUAGE, ""), true))
         assertNull(gemini.missingRequirement(config, hasApiKey = true))
     }
+
+    // region Token counts for the timing log
+
+    @Test
+    fun usageReadsEveryProviderShape() {
+        assertEquals(
+            "tokens in 812, out 640",
+            usageOf(json("""{"usage":{"prompt_tokens":812,"completion_tokens":640,"total_tokens":1452}}""")),
+        )
+        assertEquals(
+            "tokens in 10, out 20 (reasoning 300)",
+            usageOf(json("""{"usage":{"prompt_tokens":10,"completion_tokens":20,"completion_tokens_details":{"reasoning_tokens":300}}}""")),
+        )
+        assertEquals("tokens in 5, out 7", usageOf(json("""{"usage":{"input_tokens":5,"output_tokens":7}}""")))
+        assertEquals(
+            "tokens in 3, out 4 (reasoning 9)",
+            usageOf(json("""{"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":4,"thoughtsTokenCount":9}}""")),
+        )
+        assertEquals("no token counts in the reply", usageOf(json("""{"choices":[]}""")))
+    }
+
+    // endregion
 }
