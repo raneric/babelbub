@@ -62,6 +62,8 @@ fun SetupRoute(
         onStart = { viewModel.saveThen(onStart) },
         onStop = onStop,
         onClearCache = viewModel::clearCache,
+        onPricesEnabledChange = viewModel::onPricesEnabledChanged,
+        onPriceCurrencySelected = viewModel::onPriceCurrencySelected,
     )
 }
 
@@ -79,6 +81,8 @@ fun SetupScreen(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onClearCache: () -> Unit,
+    onPricesEnabledChange: (Boolean) -> Unit = {},
+    onPriceCurrencySelected: (String) -> Unit = {},
 ) {
     Scaffold { padding ->
         Column(
@@ -108,6 +112,13 @@ fun SetupScreen(
                     Text(stringResource(R.string.saved), color = MaterialTheme.colorScheme.primary)
                 }
             }
+
+            PricesCard(
+                enabled = state.prices.enabled,
+                currency = state.priceCurrency,
+                onEnabledChange = onPricesEnabledChange,
+                onCurrencySelected = onPriceCurrencySelected,
+            )
 
             StartButton(
                 running = state.running,

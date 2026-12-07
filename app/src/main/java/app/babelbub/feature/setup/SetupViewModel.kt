@@ -10,6 +10,7 @@ import app.babelbub.provider.offline.LanguagePackRepository
 import app.babelbub.provider.offline.LanguagePackState
 import app.babelbub.provider.offline.OfflineError
 import app.babelbub.settings.AppSettings
+import app.babelbub.settings.PriceSettings
 import app.babelbub.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * Owns the setup screen's state: loads and saves settings, the API key and the offline
@@ -32,6 +34,8 @@ import kotlinx.coroutines.launch
  * Built by [SetupViewModelFactory] from the app's [app.babelbub.core.AppContainer].
  *
  * @param running whether the bubble is on, e.g. `OverlayService.running`
+ * @param refreshRates downloads exchange rates if needed, e.g. `AppContainer.refreshRatesIfEnabled`
+ * @param locale picks the default currency for "Prices"
  * @param clearTranslationCache forgets remembered translations, e.g. `TranslationCache::clear`
  */
 class SetupViewModel(
@@ -39,6 +43,8 @@ class SetupViewModel(
     private val registry: ProviderRegistry,
     private val packs: LanguagePackRepository,
     running: StateFlow<Boolean>,
+    private val refreshRates: suspend () -> Unit = {},
+    private val locale: Locale = Locale.getDefault(),
     private val clearTranslationCache: () -> Unit = {},
 ) : ViewModel() {
 
@@ -64,6 +70,7 @@ class SetupViewModel(
         }
         viewModelScope.launch {
             val saved = settings.appSettings.first()
+            val prices = settings.priceSettings.first()
             registry.all.forEach { configs[it.id] = settings.providerConfig(it).first() }
             val provider = registry.byId(saved.providerId)
             val config = configs.getValue(provider.id)
@@ -77,6 +84,8 @@ class SetupViewModel(
                     hasSavedKey = hasKey,
                     screenScript = saved.screenScript,
                     providerRequirement = requirement,
+                    prices = prices,
+                    priceCurrency = prices.targetCurrency(locale),
                 )
             }
             refreshPacks()
@@ -166,6 +175,28 @@ class SetupViewModel(
                 updatePacks { copy(error = e.message?.let { OfflineError.Other(it) }) }
             }
             refreshPacks()
+        }
+    }
+
+    /** The "Prices" switch. Saved at once; turning it on downloads exchange rates in the background. */
+    fun onPricesEnabledChanged(enabled: Boolean) = savePrices(ui.value.prices.copy(enabled = enabled))
+
+    /** A currency picked under "Prices", e.g. "MGA". Saved at once. */
+    fun onPriceCurrencySelected(code: String) = savePrices(ui.value.prices.copy(currency = code))
+
+    private fun savePrices(prices: PriceSettings) {
+        ui.update { it.copy(prices = prices, priceCurrency = prices.targetCurrency(locale)) }
+        viewModelScope.launch {
+            settings.savePriceSettings(prices)
+            if (prices.enabled) {
+                try {
+                    refreshRates()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The bubble tries again; a tap says when rates are still missing.
+                }
+            }
         }
     }
 

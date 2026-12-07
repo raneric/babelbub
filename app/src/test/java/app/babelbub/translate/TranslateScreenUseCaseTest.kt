@@ -4,8 +4,11 @@ import app.babelbub.fakes.FakeProvider
 import app.babelbub.fakes.FakeSettingsStore
 import app.babelbub.fakes.FakeTextRecognizer
 import app.babelbub.ocr.ScreenScript
+import app.babelbub.price.PriceConverter
+import app.babelbub.price.rates.RateTable
 import app.babelbub.provider.ProviderRegistry
 import app.babelbub.settings.AppSettings
+import app.babelbub.settings.PriceSettings
 import app.babelbub.translate.TranslateScreenUseCase.Result
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -23,12 +26,15 @@ class TranslateScreenUseCaseTest {
 
     private val cache = TranslationCache()
 
+    private var rates: RateTable? = RateTable("CNY", mapOf("MGA" to 625.0, "JPY" to 20.0), 0L, "test")
+
     private fun useCase(store: FakeSettingsStore) = TranslateScreenUseCase(
         settings = store,
         registry = ProviderRegistry(listOf(cloud, onDevice, local)),
         recognizer = recognizer,
         recycle = { recycled += it },
         cache = cache,
+        prices = PriceConverter(rates = { rates }, locale = { java.util.Locale.US }),
     )
 
     private fun store(providerId: String, script: ScreenScript = ScreenScript.LATIN) =
@@ -136,5 +142,37 @@ class TranslateScreenUseCaseTest {
         store.configs["ON_DEVICE"] = mapOf("model" to "other")
         useCase(store)("Hello")
         assertEquals(2, onDevice.translated.size)
+    }
+
+    @Test
+    fun pricesAreConvertedWhenOn() = runTest {
+        val store = store("ON_DEVICE", ScreenScript.CHINESE)
+        store.prices.value = PriceSettings(enabled = true, currency = "MGA")
+        val result = useCase(store)("商品\n¥329") as Result.Translated
+        assertEquals(listOf("≈ 205,600 Ar"), result.prices.map { it.text })
+    }
+
+    @Test
+    fun yenOnJapaneseScreens() = runTest {
+        val store = store("ON_DEVICE", ScreenScript.JAPANESE)
+        store.prices.value = PriceSettings(enabled = true, currency = "MGA")
+        val result = useCase(store)("¥3,000") as Result.Translated
+        // 3,000 yen = 150 yuan = 93,750 ariary.
+        assertEquals(listOf("≈ 93,750 Ar"), result.prices.map { it.text })
+    }
+
+    @Test
+    fun pricesOffByDefault() = runTest {
+        val result = useCase(store("ON_DEVICE", ScreenScript.CHINESE))("¥329") as Result.Translated
+        assertTrue(result.prices.isEmpty())
+    }
+
+    @Test
+    fun missingRatesAreReported() = runTest {
+        rates = null
+        val store = store("ON_DEVICE", ScreenScript.CHINESE)
+        store.prices.value = PriceSettings(enabled = true, currency = "MGA")
+        val result = useCase(store)("¥329") as Result.Translated
+        assertTrue(result.ratesMissing)
     }
 }

@@ -3,6 +3,7 @@ package app.babelbub.fakes
 import app.babelbub.provider.ProviderConfig
 import app.babelbub.provider.TranslationProvider
 import app.babelbub.settings.AppSettings
+import app.babelbub.settings.PriceSettings
 import app.babelbub.settings.SettingsStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,13 @@ class FakeSettingsStore(
 
     override suspend fun saveAppSettings(settings: AppSettings) {
         app.value = settings
+    }
+
+    val prices = MutableStateFlow(PriceSettings())
+    override val priceSettings: Flow<PriceSettings> = prices
+
+    override suspend fun savePriceSettings(settings: PriceSettings) {
+        prices.value = settings
     }
 
     override fun providerConfig(provider: TranslationProvider): Flow<ProviderConfig> = configChanges.map {

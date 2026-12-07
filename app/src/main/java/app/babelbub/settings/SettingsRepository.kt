@@ -45,6 +45,24 @@ class SettingsRepository(
         }
     }
 
+    override val priceSettings: Flow<PriceSettings> = store.data.map { prefs ->
+        PriceSettings(
+            enabled = prefs[SettingsKeys.PRICES_ENABLED] ?: false,
+            currency = prefs[SettingsKeys.PRICES_CURRENCY].orEmpty(),
+        )
+    }
+
+    override suspend fun savePriceSettings(settings: PriceSettings) {
+        store.edit { prefs ->
+            prefs[SettingsKeys.PRICES_ENABLED] = settings.enabled
+            if (settings.currency.isBlank()) {
+                prefs.remove(SettingsKeys.PRICES_CURRENCY)
+            } else {
+                prefs[SettingsKeys.PRICES_CURRENCY] = settings.currency
+            }
+        }
+    }
+
     override fun providerConfig(provider: TranslationProvider): Flow<ProviderConfig> = store.data.map { prefs ->
         val prefix = SettingsKeys.providerPrefix(provider.id)
         val saved = prefs.asMap()

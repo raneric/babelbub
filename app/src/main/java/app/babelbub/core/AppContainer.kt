@@ -3,6 +3,11 @@ package app.babelbub.core
 import android.content.Context
 import android.graphics.Bitmap
 import app.babelbub.ocr.MlKitTextRecognizer
+import app.babelbub.price.PriceConverter
+import app.babelbub.price.rates.CurrencyApiSource
+import app.babelbub.price.rates.DataStoreRateStore
+import app.babelbub.price.rates.ExchangeRateRepository
+import app.babelbub.price.rates.OpenErApiSource
 import app.babelbub.provider.ProviderRegistry
 import app.babelbub.provider.cloud.anthropic.AnthropicProvider
 import app.babelbub.provider.cloud.gemini.GeminiProvider
@@ -15,6 +20,7 @@ import app.babelbub.settings.SettingsRepository
 import app.babelbub.settings.settingsDataStore
 import app.babelbub.translate.TranslateScreenUseCase
 import app.babelbub.translate.TranslationCache
+import kotlinx.coroutines.flow.first
 
 /**
  * Manual dependency injection: owns the app-wide singletons. No DI framework,
@@ -22,6 +28,12 @@ import app.babelbub.translate.TranslationCache
  */
 class AppContainer(context: Context) {
     val settingsRepository = SettingsRepository(context.applicationContext.settingsDataStore)
+
+    /** Exchange rates for "Prices": saved on the phone, refreshed in the background. */
+    val exchangeRates = ExchangeRateRepository(
+        store = DataStoreRateStore(context.applicationContext.settingsDataStore),
+        sources = listOf(OpenErApiSource(), CurrencyApiSource()),
+    )
     val languagePacks: LanguagePackRepository = MlKitLanguagePackRepository()
 
     /** ML Kit translation clients; closed when the bubble stops. */
@@ -52,5 +64,11 @@ class AppContainer(context: Context) {
         recognizer = textRecognizer,
         recycle = Bitmap::recycle,
         cache = translationCache,
+        prices = PriceConverter(rates = exchangeRates::current),
     )
+
+    /** Downloads new exchange rates if "Prices" is on and the saved ones are old. Never throws. */
+    suspend fun refreshRatesIfEnabled() {
+        if (settingsRepository.priceSettings.first().enabled) exchangeRates.refreshIfStale()
+    }
 }

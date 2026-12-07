@@ -4,6 +4,7 @@ import app.babelbub.ocr.ScreenScript
 import app.babelbub.provider.ProviderConfig
 import app.babelbub.provider.Requirement
 import app.babelbub.provider.offline.LanguagePackState
+import app.babelbub.settings.PriceSettings
 
 /** Everything the setup screen renders. Immutable; produced by [SetupViewModel]. */
 data class SetupUiState(
@@ -21,6 +22,10 @@ data class SetupUiState(
     val languagePacks: LanguagePackState = LanguagePackState(),
     /** What the selected provider still needs; computed by the ViewModel. */
     val providerRequirement: Requirement? = null,
+    /** "Prices", saved as soon as they change. */
+    val prices: PriceSettings = PriceSettings(),
+    /** The currency "Prices" converts into: the chosen one, else the phone region's. */
+    val priceCurrency: String = "USD",
     val savedMessageVisible: Boolean = false,
     val cacheClearedMessageVisible: Boolean = false,
 ) {
