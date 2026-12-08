@@ -35,7 +35,7 @@
     <string name="screen_text_body">The writing system of the screens you translate, so the text is read correctly. Chinese, Japanese, Korean and Devanagari also read Latin letters and numbers.</string>
 
     <string name="prices_title">Prices in your currency</string>
-    <string name="prices_body">Shows prices on Chinese shopping apps like Taobao (¥, 元) converted into your currency, in a small green tag next to the original price. Detected on the phone, no AI involved.</string>
+    <string name="prices_body">Shows prices on Chinese shopping apps like Taobao (¥, 元) converted into your currency, highlighted in green right after each price in the translation. Detected on the phone, no AI involved.</string>
     <string name="prices_enable">Show converted prices</string>
     <string name="prices_currency">Convert into</string>
     <string name="prices_privacy">Exchange rates are downloaded twice a day at most from open.er-api.com (currency-api as a backup), then work offline. Only the currency code is sent, never anything from your screen. Converted prices are approximate: your bank or card may charge a different rate.</string>

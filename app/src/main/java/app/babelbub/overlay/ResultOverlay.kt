@@ -4,8 +4,12 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -16,10 +20,9 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
 import app.babelbub.layout.Box
-import app.babelbub.layout.ChipLayout
 import app.babelbub.layout.LabelLayout
 import app.babelbub.layout.TextMeasurer
-import app.babelbub.price.PriceChip
+import app.babelbub.price.AnnotatedText
 import app.babelbub.price.PriceKind
 import app.babelbub.translate.TextSegment
 
@@ -29,16 +32,16 @@ import app.babelbub.translate.TextSegment
  *
  * Where each label goes and how big its text is comes from [LabelLayout]: a label may grow
  * into free space around its source text and never shrinks below [MIN_TEXT_SP].
- * Converted prices are drawn as small green chips next to the original prices ([ChipLayout]).
+ * Converted prices are written into the labels right after the original price, highlighted
+ * ([app.babelbub.price.PriceAnnotator]).
  *
  * Its window must be focusable (see [fullScreenOverlayParams]) to receive Back.
  */
 class ResultOverlay(
     context: Context,
     segments: List<TextSegment>,
-    translations: Map<Int, String>,
+    texts: Map<Int, AnnotatedText>,
     screenSize: Pair<Int, Int>,
-    prices: List<PriceChip>,
     private val onDismiss: () -> Unit,
 ) : FrameLayout(context) {
 
@@ -63,10 +66,10 @@ class ResultOverlay(
             pad = pad,
             stepPx = sp(1f),
         )
-        val labels = layout.place(segments, translations)
+        val labels = layout.place(segments, texts.mapValues { it.value.text })
         labels.forEach { placed ->
             val label = TextView(context).apply {
-                text = placed.text
+                text = highlighted(placed.text, texts[placed.id])
                 setTextColor(Color.BLACK)
                 gravity = Gravity.CENTER_VERTICAL or Gravity.START
                 setPadding(pad, pad, pad, pad)
@@ -85,41 +88,6 @@ class ResultOverlay(
                 topMargin = placed.box.top
             }
             addView(label, params)
-        }
-
-        // Added last, so they're drawn over translations if they have to overlap.
-        val chips = ChipLayout(
-            screen = Box(0, 0, screenSize.first, screenSize.second),
-            measurer = StaticLayoutMeasurer(),
-            minTextPx = minTextPx,
-            maxTextPx = sp(MAX_CHIP_SP),
-            pad = pad,
-            gap = dp(2f).toInt(),
-        )
-        val obstacles = segments.map { it.bounds } + labels.map { it.box }
-        chips.place(prices, obstacles).forEach { placed ->
-            val original = prices[placed.index].kind == PriceKind.ORIGINAL
-            val chip = TextView(context).apply {
-                text = placed.text
-                setTextColor(Color.WHITE)
-                maxLines = 1
-                gravity = Gravity.CENTER
-                setPadding(pad, pad, pad, pad)
-                background = GradientDrawable().apply {
-                    setColor(if (original) CHIP_ORIGINAL else CHIP_CURRENT)
-                    cornerRadius = radius
-                }
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, placed.textPx)
-                setOnLongClickListener {
-                    copyToClipboard(context, placed.text)
-                    true
-                }
-            }
-            val params = LayoutParams(placed.box.width, placed.box.height).apply {
-                leftMargin = placed.box.left
-                topMargin = placed.box.top
-            }
-            addView(chip, params)
         }
     }
 
@@ -154,6 +122,18 @@ class ResultOverlay(
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun unregisterBack() {
         findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(backCallback as OnBackInvokedCallback)
+    }
+
+    /** [text] with its converted prices on a coloured background, so they stand out from the translation. */
+    private fun highlighted(text: String, annotated: AnnotatedText?): CharSequence {
+        if (annotated == null || annotated.text != text || annotated.highlights.isEmpty()) return text
+        return SpannableString(text).apply {
+            annotated.highlights.forEach { h ->
+                val color = if (h.kind == PriceKind.ORIGINAL) PRICE_ORIGINAL else PRICE_CURRENT
+                setSpan(BackgroundColorSpan(color), h.start, h.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(Color.WHITE), h.start, h.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
     }
 
     private fun dp(value: Float) =
@@ -206,10 +186,9 @@ class ResultOverlay(
         /** Smallest text a translation is drawn at. Below this it's hard to read on a phone. */
         const val MIN_TEXT_SP = 12f
         const val MAX_TEXT_SP = 22f
-        const val MAX_CHIP_SP = 16f
 
         /** Converted prices: green for what you pay, grey for the price before discount. */
-        val CHIP_CURRENT = Color.argb(235, 27, 122, 58)
-        val CHIP_ORIGINAL = Color.argb(220, 97, 97, 97)
+        val PRICE_CURRENT = Color.rgb(27, 122, 58)
+        val PRICE_ORIGINAL = Color.rgb(97, 97, 97)
     }
 }

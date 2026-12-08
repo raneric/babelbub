@@ -44,15 +44,15 @@ paragraphs ──► ML Kit language ID (auto-detect, optional) ──► ML Kit
 
 ### Prices in your currency
 
-Made for Chinese shopping apps like Taobao. Turn on **Prices in your currency** in the app and pick a currency (it defaults to your phone's region). Each tap then also finds the prices on screen and shows them converted, in a small green tag next to the original (grey for the price before discount):
+Made for Chinese shopping apps like Taobao. Turn on **Prices in your currency** in the app and pick a currency (it defaults to your phone's region). Each tap then also finds the prices on screen and writes the conversion into the translation, highlighted, right after the price it converts: "after discount ¥699 **≈ 483,500 Ar+** | before ¥823 **≈ 569,300 Ar+**" (green for what you pay, grey for the price before discount). If the translation doesn't contain the amount, the original price and its conversion are added at the end of that label ("¥16.46+ ≈ 11,386 Ar+"):
 
 ```
-OCR lines ──► PriceParser (on the phone, no AI) ──► last saved exchange rate ──► "≈ 205,600 Ar" tags
+OCR lines ──► PriceParser (on the phone, no AI) ──► last saved exchange rate ──► PriceAnnotator (into the labels)
 ```
 
 - An amount counts as a price only with a currency marker (`¥`, `￥`, `元`, `RMB`) or right after a price word (`券后`, `原价`, `到手价`…). Sales counts, sizes, dates, countdowns and `88折` are left alone.
 - Ranges (`¥29-59`), "from" prices (`¥329起`), `万`, and the before/after-discount wording (`优惠前`, `优惠后`, `省59元`) are understood.
-- Amounts the app already shows in another currency (Taobao's `约$49.71`) are never converted. When the app's figure is already in your currency, no tag is added for that price.
+- Amounts the app already shows in another currency (Taobao's `约$49.71`) are never converted. When the app's figure is already in your currency, that price isn't converted again.
 - `¥` is read as yuan, except with *Japanese* screen text, where it's yen.
 - Exchange rates come from [open.er-api.com](https://www.exchangerate-api.com) ([Rates By Exchange Rate API](https://www.exchangerate-api.com)), with [fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api) as a fallback. They're downloaded at most twice a day in the background, saved on the phone, and keep working offline. A tap never waits for them.
 - Converted prices are approximate: banks and cards add their own fees.
@@ -72,8 +72,8 @@ app/src/main/java/app/babelbub/
 │   ├── cloud/                 # LlmProvider base; Gemini, OpenAI-compatible, Anthropic
 │   └── offline/               # on-device ML Kit translation, language packs
 ├── translate/                 # Translator, prompt, TranslateScreenUseCase (OCR → translate)
-├── layout/                    # ParagraphMerger (lines → paragraphs), LabelLayout (where labels go), ChipLayout (price tags)
-├── price/                     # PriceParser (prices in OCR lines), PriceConverter, PriceFormatter
+├── layout/                    # ParagraphMerger (lines → paragraphs), LabelLayout (where labels go)
+├── price/                     # PriceParser (prices in OCR lines), PriceConverter, PriceAnnotator (into labels)
 │   └── rates/                 # exchange-rate sources, ExchangeRateRepository (saved on the phone)
 ├── ocr/                       # TextRecognizer (ML Kit), ScreenScript
 ├── overlay/                   # foreground service, BubbleController, ResultOverlay

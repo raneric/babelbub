@@ -15,11 +15,15 @@ class PriceFormatter(private val locale: Locale = Locale.getDefault()) {
 
     private class Symbol(val text: String, val before: Boolean)
 
-    fun format(min: Double, max: Double?, from: Boolean, currency: String): String {
+    fun format(min: Double, max: Double?, from: Boolean, currency: String): String =
+        "≈ " + plain(min, max, from, currency)
+
+    /** The amount without "≈", e.g. "¥699+" for the original price. */
+    fun plain(min: Double, max: Double?, from: Boolean, currency: String): String {
         val symbol = SYMBOLS[currency] ?: Symbol(currency, before = false)
         val amount = if (max != null) "${number(min)}–${number(max)}" else number(min)
         val withSymbol = if (symbol.before) symbol.text + amount else "$amount ${symbol.text}"
-        return "≈ $withSymbol" + if (from) "+" else ""
+        return withSymbol + if (from) "+" else ""
     }
 
     internal fun number(value: Double): String {
