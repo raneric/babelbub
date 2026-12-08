@@ -265,4 +265,35 @@ class SetupViewModelTest {
         assertEquals(1, cleared)
         assertTrue(vm.state.value.cacheClearedMessageVisible)
     }
+
+    @Test
+    fun pricesAreSavedAtOnceAndFetchRatesWhenTurnedOn() = runTest(dispatcher) {
+        val store = FakeSettingsStore()
+        var refreshes = 0
+        val vm = SetupViewModel(
+            store, registry, packs, MutableStateFlow(false),
+            refreshRates = { refreshes++ },
+            locale = java.util.Locale.FRANCE,
+        )
+        advanceUntilIdle()
+        assertFalse(vm.state.value.prices.enabled)
+        assertEquals("EUR", vm.state.value.priceCurrency)
+
+        vm.onPricesEnabledChanged(true)
+        vm.onPriceCurrencySelected("MGA")
+        advanceUntilIdle()
+
+        assertEquals(app.babelbub.settings.PriceSettings(enabled = true, currency = "MGA"), store.prices.value)
+        assertEquals("MGA", vm.state.value.priceCurrency)
+        assertEquals(2, refreshes)
+    }
+
+    @Test
+    fun savedPricesAreLoaded() = runTest(dispatcher) {
+        val store = FakeSettingsStore()
+        store.prices.value = app.babelbub.settings.PriceSettings(enabled = true, currency = "MGA")
+        val vm = viewModel(store)
+        assertTrue(vm.state.value.prices.enabled)
+        assertEquals("MGA", vm.state.value.priceCurrency)
+    }
 }

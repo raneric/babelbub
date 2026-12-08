@@ -57,6 +57,18 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun priceSettingsRoundTrip() = runTest(UnconfinedTestDispatcher()) {
+        val repo = SettingsRepository(dataStore(), ReversingCipher)
+        assertEquals(PriceSettings(), repo.priceSettings.first())
+
+        repo.savePriceSettings(PriceSettings(enabled = true, currency = "MGA"))
+        assertEquals(PriceSettings(enabled = true, currency = "MGA"), repo.priceSettings.first())
+
+        repo.savePriceSettings(PriceSettings(enabled = false, currency = ""))
+        assertEquals(PriceSettings(), repo.priceSettings.first())
+    }
+
+    @Test
     fun roundTrip() = runTest(UnconfinedTestDispatcher()) {
         val repo = SettingsRepository(dataStore(), ReversingCipher)
         val openAi = OpenAiCompatibleProvider()

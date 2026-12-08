@@ -42,6 +42,21 @@ paragraphs ──► ML Kit language ID (auto-detect, optional) ──► ML Kit
 - Auto-detect identifies each long paragraph separately and falls back to the screen's dominant language for short ones, so a page mixing two languages works if both packs are installed.
 - Paragraphs already in the target language, or in a language whose pack is missing, are left as they are.
 
+### Prices in your currency
+
+Made for Chinese shopping apps like Taobao. Turn on **Prices in your currency** in the app and pick a currency (it defaults to your phone's region). Each tap then also finds the prices on screen and shows them converted, in a small green tag next to the original (grey for the price before discount):
+
+```
+OCR lines ──► PriceParser (on the phone, no AI) ──► last saved exchange rate ──► "≈ 205,600 Ar" tags
+```
+
+- An amount counts as a price only with a currency marker (`¥`, `￥`, `元`, `RMB`) or right after a price word (`券后`, `原价`, `到手价`…). Sales counts, sizes, dates, countdowns and `88折` are left alone.
+- Ranges (`¥29-59`), "from" prices (`¥329起`), `万`, and the before/after-discount wording (`优惠前`, `优惠后`, `省59元`) are understood.
+- Amounts the app already shows in another currency (Taobao's `约$49.71`) are never converted. When the app's figure is already in your currency, no tag is added for that price.
+- `¥` is read as yuan, except with *Japanese* screen text, where it's yen.
+- Exchange rates come from [open.er-api.com](https://www.exchangerate-api.com) ([Rates By Exchange Rate API](https://www.exchangerate-api.com)), with [fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api) as a fallback. They're downloaded at most twice a day in the background, saved on the phone, and keep working offline. A tap never waits for them.
+- Converted prices are approximate: banks and cards add their own fees.
+
 Why not AccessibilityService? Google Play restricts it to real accessibility tools, so Babelbub uses screen capture + OCR instead.
 
 ## Project layout
@@ -57,7 +72,9 @@ app/src/main/java/app/babelbub/
 │   ├── cloud/                 # LlmProvider base; Gemini, OpenAI-compatible, Anthropic
 │   └── offline/               # on-device ML Kit translation, language packs
 ├── translate/                 # Translator, prompt, TranslateScreenUseCase (OCR → translate)
-├── layout/                    # ParagraphMerger (lines → paragraphs), LabelLayout (where labels go)
+├── layout/                    # ParagraphMerger (lines → paragraphs), LabelLayout (where labels go), ChipLayout (price tags)
+├── price/                     # PriceParser (prices in OCR lines), PriceConverter, PriceFormatter
+│   └── rates/                 # exchange-rate sources, ExchangeRateRepository (saved on the phone)
 ├── ocr/                       # TextRecognizer (ML Kit), ScreenScript
 ├── overlay/                   # foreground service, BubbleController, ResultOverlay
 ├── capture/ScreenCapturer.kt  # MediaProjection → ImageReader, keeps newest frame, follows rotation
@@ -96,3 +113,5 @@ Min Android version: 10 (API 29).
 ## Privacy
 
 Babelbub has no server and no analytics. Your API key is encrypted with a key stored in the Android Keystore and is excluded from backups. Screen text is sent only to the AI provider you configure; their privacy terms apply to that request. In offline mode, screen text never leaves the phone; the only network use is downloading ML Kit language packs from Google.
+
+With *Prices in your currency* on (it's off by default), the app also downloads exchange rates from open.er-api.com or currency-api (jsDelivr). Those requests contain only the base currency code, never anything from your screen.

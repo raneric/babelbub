@@ -12,6 +12,10 @@ interface SettingsStore {
     val appSettings: Flow<AppSettings>
     suspend fun saveAppSettings(settings: AppSettings)
 
+    /** "Prices": saved as soon as they change on screen, separately from the provider settings. */
+    val priceSettings: Flow<PriceSettings>
+    suspend fun savePriceSettings(settings: PriceSettings)
+
     /** [provider]'s saved config; each unsaved key falls back to [TranslationProvider.defaultConfig]. */
     fun providerConfig(provider: TranslationProvider): Flow<ProviderConfig>
     /**

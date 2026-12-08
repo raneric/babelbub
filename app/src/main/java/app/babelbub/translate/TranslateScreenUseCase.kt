@@ -1,7 +1,12 @@
 package app.babelbub.translate
 
+import app.babelbub.layout.OcrLine
 import app.babelbub.layout.ParagraphMerger
+import app.babelbub.ocr.ScreenScript
 import app.babelbub.ocr.TextRecognizer
+import app.babelbub.price.PriceChip
+import app.babelbub.price.PriceConverter
+import app.babelbub.price.PriceOutcome
 import app.babelbub.provider.ProviderRegistry
 import app.babelbub.settings.AppSettings
 import app.babelbub.settings.SettingsStore
@@ -16,6 +21,7 @@ import kotlinx.coroutines.flow.first
  *
  * @param recycle frees a screenshot once it has been read
  * @param cache translations already made; paragraphs found there aren't sent to the provider again
+ * @param prices finds prices in the OCR lines and converts them; null leaves prices alone
  */
 class TranslateScreenUseCase<I : Any>(
     private val settings: SettingsStore,
@@ -23,9 +29,19 @@ class TranslateScreenUseCase<I : Any>(
     private val recognizer: TextRecognizer<I>,
     private val recycle: (I) -> Unit,
     private val cache: TranslationCache = TranslationCache(),
+    private val prices: PriceConverter? = null,
 ) {
     sealed interface Result {
-        data class Translated(val segments: List<TextSegment>, val translations: Map<Int, String>) : Result
+        /**
+         * @param prices converted prices to draw next to the originals
+         * @param ratesMissing prices were found but no exchange rates are saved yet
+         */
+        data class Translated(
+            val segments: List<TextSegment>,
+            val translations: Map<Int, String>,
+            val prices: List<PriceChip> = emptyList(),
+            val ratesMissing: Boolean = false,
+        ) : Result
         /** No screenshot yet. */
         data object NoFrame : Result
         data object NoText : Result
@@ -38,15 +54,20 @@ class TranslateScreenUseCase<I : Any>(
         if (image == null) return Result.NoFrame
 
         val app: AppSettings
+        val lines: List<OcrLine>
         val segments: List<TextSegment>
         try {
             app = settings.appSettings.first()
-            val lines = recognizer.recognize(image, app.screenScript)
+            lines = recognizer.recognize(image, app.screenScript)
             segments = ParagraphMerger.merge(lines, app.screenScript.joinsWithoutSpace)
         } finally {
             recycle(image)
         }
         if (segments.isEmpty()) return Result.NoText
+
+        // On the phone, no network: rates come from the last download.
+        val priceOutcome = prices?.convert(lines, settings.priceSettings.first(), sourceCurrency(app.screenScript))
+            ?: PriceOutcome.NONE
 
         val provider = registry.byId(app.providerId)
         val config = settings.providerConfig(provider).first()
@@ -58,6 +79,11 @@ class TranslateScreenUseCase<I : Any>(
             scope = TranslationCache.scopeOf(provider.id, config.values),
         )
         val translations = translator.translate(segments)
-        return Result.Translated(segments, translations)
+        return Result.Translated(segments, translations, priceOutcome.chips, priceOutcome.ratesMissing)
+    }
+
+    private companion object {
+        /** "¥" on a Japanese screen is yen; everywhere else this app is used, it's yuan. */
+        fun sourceCurrency(script: ScreenScript) = if (script == ScreenScript.JAPANESE) "JPY" else "CNY"
     }
 }

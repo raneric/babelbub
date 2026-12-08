@@ -16,8 +16,11 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
 import app.babelbub.layout.Box
+import app.babelbub.layout.ChipLayout
 import app.babelbub.layout.LabelLayout
 import app.babelbub.layout.TextMeasurer
+import app.babelbub.price.PriceChip
+import app.babelbub.price.PriceKind
 import app.babelbub.translate.TextSegment
 
 /**
@@ -26,6 +29,7 @@ import app.babelbub.translate.TextSegment
  *
  * Where each label goes and how big its text is comes from [LabelLayout]: a label may grow
  * into free space around its source text and never shrinks below [MIN_TEXT_SP].
+ * Converted prices are drawn as small green chips next to the original prices ([ChipLayout]).
  *
  * Its window must be focusable (see [fullScreenOverlayParams]) to receive Back.
  */
@@ -34,6 +38,7 @@ class ResultOverlay(
     segments: List<TextSegment>,
     translations: Map<Int, String>,
     screenSize: Pair<Int, Int>,
+    prices: List<PriceChip>,
     private val onDismiss: () -> Unit,
 ) : FrameLayout(context) {
 
@@ -58,7 +63,8 @@ class ResultOverlay(
             pad = pad,
             stepPx = sp(1f),
         )
-        layout.place(segments, translations).forEach { placed ->
+        val labels = layout.place(segments, translations)
+        labels.forEach { placed ->
             val label = TextView(context).apply {
                 text = placed.text
                 setTextColor(Color.BLACK)
@@ -79,6 +85,41 @@ class ResultOverlay(
                 topMargin = placed.box.top
             }
             addView(label, params)
+        }
+
+        // Added last, so they're drawn over translations if they have to overlap.
+        val chips = ChipLayout(
+            screen = Box(0, 0, screenSize.first, screenSize.second),
+            measurer = StaticLayoutMeasurer(),
+            minTextPx = minTextPx,
+            maxTextPx = sp(MAX_CHIP_SP),
+            pad = pad,
+            gap = dp(2f).toInt(),
+        )
+        val obstacles = segments.map { it.bounds } + labels.map { it.box }
+        chips.place(prices, obstacles).forEach { placed ->
+            val original = prices[placed.index].kind == PriceKind.ORIGINAL
+            val chip = TextView(context).apply {
+                text = placed.text
+                setTextColor(Color.WHITE)
+                maxLines = 1
+                gravity = Gravity.CENTER
+                setPadding(pad, pad, pad, pad)
+                background = GradientDrawable().apply {
+                    setColor(if (original) CHIP_ORIGINAL else CHIP_CURRENT)
+                    cornerRadius = radius
+                }
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, placed.textPx)
+                setOnLongClickListener {
+                    copyToClipboard(context, placed.text)
+                    true
+                }
+            }
+            val params = LayoutParams(placed.box.width, placed.box.height).apply {
+                leftMargin = placed.box.left
+                topMargin = placed.box.top
+            }
+            addView(chip, params)
         }
     }
 
@@ -165,5 +206,10 @@ class ResultOverlay(
         /** Smallest text a translation is drawn at. Below this it's hard to read on a phone. */
         const val MIN_TEXT_SP = 12f
         const val MAX_TEXT_SP = 22f
+        const val MAX_CHIP_SP = 16f
+
+        /** Converted prices: green for what you pay, grey for the price before discount. */
+        val CHIP_CURRENT = Color.argb(235, 27, 122, 58)
+        val CHIP_ORIGINAL = Color.argb(220, 97, 97, 97)
     }
 }

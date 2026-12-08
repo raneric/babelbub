@@ -128,6 +128,7 @@ class OverlayService : LifecycleService() {
             .also { it.start() }
 
         bubble.show(width, height)
+        lifecycleScope.launch { container.refreshRatesIfEnabled() }
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, mainHandler)
         _running.value = true
         BubbleTileService.requestUpdate(this)
@@ -193,6 +194,10 @@ class OverlayService : LifecycleService() {
                     // Rotated while translating: the boxes would land in the wrong places.
                     is Result.Translated -> if (screenSize == sizeAtCapture) {
                         showResult(result)
+                        if (result.ratesMissing) {
+                            toast(getString(R.string.error_no_rates))
+                            launch { container.refreshRatesIfEnabled() }
+                        }
                     } else {
                         toast(getString(R.string.error_rotated))
                     }
@@ -212,7 +217,9 @@ class OverlayService : LifecycleService() {
     }
 
     private fun showResult(result: Result.Translated) {
-        val view = ResultOverlay(this, result.segments, result.translations, screenSize) { dismissResult() }
+        val view = ResultOverlay(this, result.segments, result.translations, screenSize, result.prices) {
+            dismissResult()
+        }
         windowManager.addView(view, fullScreenOverlayParams())
         resultView = view
         bubble.bringToFront()
