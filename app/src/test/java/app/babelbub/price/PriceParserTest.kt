@@ -181,4 +181,14 @@ class PriceParserTest {
         assertNull(PriceParser.parseAmount("abc"))
         assertFalse(PriceParser.parseAmount("1,299.00") == null)
     }
+
+    @Test
+    fun priceOnlyTexts() {
+        listOf("¥726", "¥329起", "￥4698.9", "約\$49.71", "¥29-59", "¥99 | ¥129", "(¥19.9)").forEach {
+            assertTrue("\"$it\" is only a price", PriceParser.isPriceOnly(it))
+        }
+        listOf("原价 388", "¥329优惠后", "官方立减141元", "商品", "100+人付款", "", "Hello ¥5").forEach {
+            assertFalse("\"$it\" has something to translate", PriceParser.isPriceOnly(it))
+        }
+    }
 }

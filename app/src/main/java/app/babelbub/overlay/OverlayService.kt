@@ -191,10 +191,20 @@ class OverlayService : LifecycleService() {
                     frame
                 }
                 bubble.dim()
-                when (val result = translate(bitmap)) {
+                // Converted prices are shown as soon as they're known; the translation replaces
+                // them when it arrives, unless the user closed them meanwhile.
+                var shownEarly = false
+                val result = translate(bitmap) { early ->
+                    if (screenSize == sizeAtCapture) {
+                        showResult(early)
+                        shownEarly = true
+                    }
+                }
+                val closedEarly = shownEarly && resultView == null
+                when (result) {
                     // Rotated while translating: the boxes would land in the wrong places.
                     is Result.Translated -> if (screenSize == sizeAtCapture) {
-                        showResult(result)
+                        if (!closedEarly) showResult(result)
                         if (result.ratesMissing) {
                             toast(getString(R.string.error_no_rates))
                             launch { container.refreshRatesIfEnabled() }
@@ -217,7 +227,9 @@ class OverlayService : LifecycleService() {
         }
     }
 
+    /** Shows [result], replacing whatever result is on screen. */
     private fun showResult(result: Result.Translated) {
+        dismissResult()
         val texts = PriceAnnotator.annotate(result.segments, result.translations, result.prices)
         val view = ResultOverlay(this, result.segments, texts, screenSize) { dismissResult() }
         windowManager.addView(view, fullScreenOverlayParams())

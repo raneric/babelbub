@@ -175,4 +175,41 @@ class TranslateScreenUseCaseTest {
         val result = useCase(store)("¥329") as Result.Translated
         assertTrue(result.ratesMissing)
     }
+
+    @Test
+    fun pricesAreHandedOverBeforeTranslating() = runTest {
+        val store = store("ON_DEVICE", ScreenScript.CHINESE)
+        store.prices.value = PriceSettings(enabled = true, currency = "MGA")
+        val events = mutableListOf<String>()
+        val result = useCase(store)("商品\n¥329") { early ->
+            events += "early: ${early.prices.map { it.text }} translations=${early.translations.size}"
+            events += "sent before early: ${onDevice.translated.size}"
+        } as Result.Translated
+        assertEquals(listOf("early: [≈ 205,600 Ar] translations=0", "sent before early: 0"), events)
+        assertEquals(listOf("[0] 商品"), result.translations.values.toList())
+    }
+
+    @Test
+    fun noEarlyResultWithoutPrices() = runTest {
+        var early = 0
+        useCase(store("ON_DEVICE"))("Hello") { early++ }
+        assertEquals(0, early)
+    }
+
+    @Test
+    fun priceOnlyTextIsNotSentToTheProvider() = runTest {
+        val result = useCase(store("ON_DEVICE", ScreenScript.CHINESE))("商品\n¥726\n約\$49.71") as Result.Translated
+        assertEquals(listOf(listOf("商品")), onDevice.translated)
+        assertEquals(setOf(0), result.translations.keys)
+    }
+
+    @Test
+    fun screenOfOnlyPricesNeedsNoProviderOrKey() = runTest {
+        val store = store("CLOUD", ScreenScript.CHINESE)
+        store.prices.value = PriceSettings(enabled = true, currency = "MGA")
+        val result = useCase(store)("¥329\n¥726") as Result.Translated
+        assertTrue(cloud.createdWith.isEmpty())
+        assertEquals(2, result.prices.size)
+        assertTrue(result.translations.isEmpty())
+    }
 }
