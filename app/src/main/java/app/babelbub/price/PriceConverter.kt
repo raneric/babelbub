@@ -8,11 +8,24 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
- * A converted price to draw next to the original.
+ * A converted price, shown right after the original in the translated text ([PriceAnnotator]).
  *
+ * @param text the conversion, e.g. "≈ 483,500 Ar+"
+ * @param original the price as found, e.g. "¥699+": shown with [text] when the translation
+ *   doesn't contain the amount
+ * @param min the original amount (low end of a range), used to find it in the translation
+ * @param max the high end of a range, or null
  * @param anchor where the original price is on screen
  */
-data class PriceChip(val text: String, val kind: PriceKind, val anchor: Box, val lineHeight: Int)
+data class PriceChip(
+    val text: String,
+    val kind: PriceKind,
+    val anchor: Box,
+    val lineHeight: Int,
+    val original: String = "",
+    val min: Double = 0.0,
+    val max: Double? = null,
+)
 
 /**
  * @param ratesMissing prices were found but no exchange rates were ever downloaded
@@ -51,6 +64,9 @@ class PriceConverter(
                     kind = price.kind,
                     anchor = price.box,
                     lineHeight = price.lineHeight,
+                    original = formatter.plain(price.min, price.max, price.from, sourceCurrency),
+                    min = price.min,
+                    max = price.max,
                 )
             }
         return PriceOutcome(chips)

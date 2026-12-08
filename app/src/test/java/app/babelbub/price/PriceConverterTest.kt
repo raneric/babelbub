@@ -27,6 +27,8 @@ class PriceConverterTest {
     fun convertsIntoTheChosenCurrency() = runTest {
         val out = converter().convert(productPage, on, "CNY")
         assertEquals(listOf("≈ 205,600 Ar"), out.chips.map { it.text })
+        assertEquals("¥329", out.chips.single().original)
+        assertEquals(329.0, out.chips.single().min, 0.0)
         assertFalse(out.ratesMissing)
     }
 
@@ -65,6 +67,7 @@ class PriceConverterTest {
         val chips = converter().convert(listOf(line), on, "CNY").chips
         assertEquals(listOf(PriceKind.CURRENT, PriceKind.ORIGINAL), chips.map { it.kind })
         assertEquals("≈ 205,600 Ar+", chips[0].text)
+        assertEquals("¥329+", chips[0].original)
         assertTrue(chips[0].anchor.right <= chips[1].anchor.left)
         assertEquals(60, chips[0].lineHeight)
     }

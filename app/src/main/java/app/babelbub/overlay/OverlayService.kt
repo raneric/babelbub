@@ -23,6 +23,7 @@ import app.babelbub.BabelbubApp
 import app.babelbub.capture.ScreenCapturer
 import app.babelbub.core.AppContainer
 import app.babelbub.feature.tile.BubbleTileService
+import app.babelbub.price.PriceAnnotator
 import app.babelbub.translate.TranslateScreenUseCase
 import app.babelbub.translate.TranslateScreenUseCase.Result
 import kotlinx.coroutines.CancellationException
@@ -217,9 +218,8 @@ class OverlayService : LifecycleService() {
     }
 
     private fun showResult(result: Result.Translated) {
-        val view = ResultOverlay(this, result.segments, result.translations, screenSize, result.prices) {
-            dismissResult()
-        }
+        val texts = PriceAnnotator.annotate(result.segments, result.translations, result.prices)
+        val view = ResultOverlay(this, result.segments, texts, screenSize) { dismissResult() }
         windowManager.addView(view, fullScreenOverlayParams())
         resultView = view
         bubble.bringToFront()
