@@ -76,8 +76,52 @@ object PriceParser {
 
     private class DetectedPriceDraft(val min: Double, val max: Double?, val from: Boolean, val keyword: String?)
 
+    /**
+     * Whether [text] is nothing but prices or amounts in other currencies ("¥726",
+     * "¥329起", "約$49.71"): there's nothing in it to translate.
+     */
+    fun isPriceOnly(text: String): Boolean {
+        val normalized = normalize(text)
+        val kept = matches(normalized)
+        // A price word ("原价 388") is worth translating.
+        if (kept.isEmpty() || kept.any { it.price?.keyword != null }) return false
+        val rest = StringBuilder()
+        var copied = 0
+        for (m in kept) {
+            rest.append(normalized, copied, m.start)
+            copied = m.end
+        }
+        rest.append(normalized, copied, normalized.length)
+        return rest.all { it.isWhitespace() || it in PRICE_ONLY_FILLER }
+    }
+
+    /** What may sit around prices in a price-only text: separators, "+", brackets. */
+    private const val PRICE_ONLY_FILLER = "|｜/,.:;+()（）[]【】-"
+
     internal fun scanLine(line: OcrLine): Pair<List<DetectedPrice>, List<ForeignAmount>> {
         val text = normalize(line.text)
+        val kept = matches(text)
+
+        val prices = mutableListOf<DetectedPrice>()
+        val foreign = mutableListOf<ForeignAmount>()
+        var contextStart = 0
+        for (m in kept) {
+            val box = subBox(line, text, m.start, m.end)
+            if (m.foreign != null) {
+                foreign += ForeignAmount(m.foreign, box)
+            } else if (m.price != null) {
+                val before = text.substring(contextStart, m.start)
+                val sep = before.indexOfLast { it in SEPARATORS }
+                val context = before.substring(sep + 1).takeLast(CONTEXT_CHARS) + m.price.keyword.orEmpty()
+                prices += DetectedPrice(m.price.min, m.price.max, m.price.from, kindOf(context), box, line.box.height)
+            }
+            contextStart = m.end
+        }
+        return prices to foreign
+    }
+
+    /** Every price and foreign amount in normalized [text], left to right, not overlapping. */
+    private fun matches(text: String): List<Match> {
         val candidates = mutableListOf<Match>()
 
         foreignSymbol.findAll(text).forEach { m ->
@@ -108,23 +152,7 @@ object PriceParser {
         candidates.sortedWith(compareBy<Match> { it.start }.thenByDescending { it.end - it.start })
             .forEach { c -> if (kept.none { c.start < it.end && it.start < c.end }) kept += c }
         kept.sortBy { it.start }
-
-        val prices = mutableListOf<DetectedPrice>()
-        val foreign = mutableListOf<ForeignAmount>()
-        var contextStart = 0
-        for (m in kept) {
-            val box = subBox(line, text, m.start, m.end)
-            if (m.foreign != null) {
-                foreign += ForeignAmount(m.foreign, box)
-            } else if (m.price != null) {
-                val before = text.substring(contextStart, m.start)
-                val sep = before.indexOfLast { it in SEPARATORS }
-                val context = before.substring(sep + 1).takeLast(CONTEXT_CHARS) + m.price.keyword.orEmpty()
-                prices += DetectedPrice(m.price.min, m.price.max, m.price.from, kindOf(context), box, line.box.height)
-            }
-            contextStart = m.end
-        }
-        return prices to foreign
+        return kept
     }
 
     /** The kind named by the price word closest to the price: in "满300减30 到手¥199", 到手 wins. */

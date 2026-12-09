@@ -7,6 +7,7 @@ import app.babelbub.ocr.TextRecognizer
 import app.babelbub.price.PriceChip
 import app.babelbub.price.PriceConverter
 import app.babelbub.price.PriceOutcome
+import app.babelbub.price.PriceParser
 import app.babelbub.provider.ProviderRegistry
 import app.babelbub.settings.AppSettings
 import app.babelbub.settings.SettingsStore
@@ -49,8 +50,14 @@ class TranslateScreenUseCase<I : Any>(
         data object MissingApiKey : Result
     }
 
-    /** Takes ownership of [image] and recycles it. Throws provider/network errors. */
-    suspend operator fun invoke(image: I?): Result {
+    /**
+     * Takes ownership of [image] and recycles it. Throws provider/network errors.
+     *
+     * @param onPrices called before translating when converted prices were found, with an
+     *   early result that has the prices but no translations yet, so they can be shown
+     *   while the provider works. Not called when there are no prices.
+     */
+    suspend operator fun invoke(image: I?, onPrices: suspend (Result.Translated) -> Unit = {}): Result {
         if (image == null) return Result.NoFrame
 
         val app: AppSettings
@@ -68,6 +75,15 @@ class TranslateScreenUseCase<I : Any>(
         // On the phone, no network: rates come from the last download.
         val priceOutcome = prices?.convert(lines, settings.priceSettings.first(), sourceCurrency(app.screenScript))
             ?: PriceOutcome.NONE
+        if (priceOutcome.chips.isNotEmpty()) {
+            onPrices(Result.Translated(segments, emptyMap(), priceOutcome.chips, priceOutcome.ratesMissing))
+        }
+
+        // "¥726" or "約$49.71" has nothing to translate: don't pay a provider for it.
+        val toTranslate = segments.filterNot { PriceParser.isPriceOnly(it.text) }
+        if (toTranslate.isEmpty()) {
+            return Result.Translated(segments, emptyMap(), priceOutcome.chips, priceOutcome.ratesMissing)
+        }
 
         val provider = registry.byId(app.providerId)
         val config = settings.providerConfig(provider).first()
@@ -78,7 +94,7 @@ class TranslateScreenUseCase<I : Any>(
             cache = cache,
             scope = TranslationCache.scopeOf(provider.id, config.values),
         )
-        val translations = translator.translate(segments)
+        val translations = translator.translate(toTranslate)
         return Result.Translated(segments, translations, priceOutcome.chips, priceOutcome.ratesMissing)
     }
 

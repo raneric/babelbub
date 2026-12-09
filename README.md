@@ -55,6 +55,8 @@ OCR lines ──► PriceParser (on the phone, no AI) ──► last saved excha
 - Amounts the app already shows in another currency (Taobao's `约$49.71`) are never converted. When the app's figure is already in your currency, that price isn't converted again.
 - `¥` is read as yuan, except with *Japanese* screen text, where it's yen.
 - Exchange rates come from [open.er-api.com](https://www.exchangerate-api.com) ([Rates By Exchange Rate API](https://www.exchangerate-api.com)), with [fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api) as a fallback. They're downloaded at most twice a day in the background, saved on the phone, and keep working offline. A tap never waits for them.
+- Converted prices show up as soon as the screen is read, before the translation arrives: until then, the paragraphs holding prices show their original text with the conversions written in. The translation replaces them when it's ready (unless you've closed them).
+- Text that is only a price (`¥726`, `約$49.71`) isn't sent to your provider: there's nothing to translate, so it costs no tokens.
 - Converted prices are approximate: banks and cards add their own fees.
 
 Why not AccessibilityService? Google Play restricts it to real accessibility tools, so Babelbub uses screen capture + OCR instead.
